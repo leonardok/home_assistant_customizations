@@ -13,7 +13,8 @@ template:
           {% set capacity_wh = 2 * 5120 %}
           {% set soc = states('sensor.battery_state_of_charge')|float(0) %}
           {% set w = states('sensor.battery_discharge_power')|float(1) %}
-          {{ ([soc - 10, 0]|max / 100 * capacity_wh / w) | round(1) }}
+          {% set reserve = states('sensor.battery_cut_off_soc')|float(10) %}
+          {{ ([soc - reserve, 0]|max / 100 * capacity_wh / w) | round(1) }}
       - name: Inverter mode
         unique_id: inverter_mode_text
         icon: mdi:sine-wave

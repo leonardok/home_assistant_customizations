@@ -213,6 +213,24 @@ views:
                 tap_action:
                   action: more-info
                   entity: input_number.inverter_max_ac_charge_current_new
+              - entity: sensor.cut_off_soc_status
+                name: Battery cut-off SOC
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_cut_off_soc_new
+              - entity: sensor.back_to_utility_soc_status
+                name: Generator starts at SOC
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_back_to_utility_soc_new
+              - entity: sensor.back_to_battery_soc_status
+                name: Back to battery at SOC
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_back_to_battery_soc_new
               - entity: sensor.battery_cut_off_voltage
                 icon: mdi:lock
               - entity: sensor.battery_bulk_voltage
@@ -234,11 +252,18 @@ views:
                     {% for e, n in [('sensor.output_priority_status','Output priority'),
                                     ('sensor.charge_priority_status','Charge priority'),
                                     ('sensor.max_charge_current_status','Max charge current'),
-                                    ('sensor.max_ac_charge_current_status','Max AC charge current')] %}
+                                    ('sensor.max_ac_charge_current_status','Max AC charge current'),
+                                    ('sensor.cut_off_soc_status','Battery cut-off SOC'),
+                                    ('sensor.back_to_utility_soc_status','Generator starts at SOC'),
+                                    ('sensor.back_to_battery_soc_status','Back to battery at SOC')] %}
                     {%- if '→' in states(e) %}
                     - {{ n }}: {{ states(e) }}
                     {%- endif %}
                     {%- endfor %}
+                    {% if is_state('binary_sensor.inverter_soc_limits_valid', 'off') %}
+
+                    ⚠️ SOC limits must be cut-off < generator starts < back to battery. Save is blocked.
+                    {% endif %}
                 - type: horizontal-stack
                   cards:
                     - type: button
