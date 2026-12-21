@@ -477,24 +477,10 @@ views:
             entity: sensor.battery_state_of_charge
             below: 30
       - type: entity
-        entity: sensor.battery_power
-        icon: mdi:battery-charging
-        color: teal
-        name: Battery W
-        show_name: true
-        show_state: true
-      - type: entity
         entity: sensor.solar_power
         icon: mdi:solar-power-variant
         color: orange
         name: Solar
-        show_name: true
-        show_state: true
-      - type: entity
-        entity: sensor.home_power
-        icon: mdi:home-lightning-bolt
-        color: blue
-        name: Home
         show_name: true
         show_state: true
       - type: entity
@@ -546,7 +532,7 @@ views:
         color: green
         name: Link
         show_name: true
-        show_state: true
+        show_state: false
         visibility:
           - condition: state
             entity: binary_sensor.inverter_communication
@@ -566,7 +552,7 @@ views:
         color: green
         name: Fault
         show_name: true
-        show_state: true
+        show_state: false
         visibility:
           - condition: state
             entity: binary_sensor.inverter_fault
@@ -597,7 +583,7 @@ views:
         color: green
         name: BMS
         show_name: true
-        show_state: true
+        show_state: false
         visibility:
           - condition: state
             entity: binary_sensor.bms_communication
@@ -628,7 +614,7 @@ views:
         icon: mdi:engine-off
         name: Gen
         show_name: true
-        show_state: true
+        show_state: false
         visibility:
           - condition: state
             entity: binary_sensor.generator_running
@@ -644,162 +630,6 @@ views:
           - condition: state
             entity: binary_sensor.generator_running
             state: 'on'
-      - type: entity
-        entity: sensor.inverter_temperature
-        icon: mdi:thermometer
-        name: Inverter
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: not
-            conditions:
-              - condition: numeric_state
-                entity: sensor.inverter_temperature
-                above: 65
-      - type: entity
-        entity: sensor.inverter_temperature
-        icon: mdi:thermometer
-        color: amber
-        name: Inverter
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: numeric_state
-            entity: sensor.inverter_temperature
-            above: 65
-          - condition: not
-            conditions:
-              - condition: numeric_state
-                entity: sensor.inverter_temperature
-                above: 80
-      - type: entity
-        entity: sensor.inverter_temperature
-        icon: mdi:thermometer
-        color: red
-        name: Inverter
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: numeric_state
-            entity: sensor.inverter_temperature
-            above: 80
-      - type: entity
-        entity: sensor.transformer_temperature
-        icon: mdi:thermometer
-        name: Transformer
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: not
-            conditions:
-              - condition: numeric_state
-                entity: sensor.transformer_temperature
-                above: 75
-      - type: entity
-        entity: sensor.transformer_temperature
-        icon: mdi:thermometer
-        color: amber
-        name: Transformer
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: numeric_state
-            entity: sensor.transformer_temperature
-            above: 75
-          - condition: not
-            conditions:
-              - condition: numeric_state
-                entity: sensor.transformer_temperature
-                above: 90
-      - type: entity
-        entity: sensor.transformer_temperature
-        icon: mdi:thermometer
-        color: red
-        name: Transformer
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: numeric_state
-            entity: sensor.transformer_temperature
-            above: 90
-      - type: entity
-        entity: sensor.solar_charger_temperature
-        icon: mdi:thermometer
-        name: Charger
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: not
-            conditions:
-              - condition: numeric_state
-                entity: sensor.solar_charger_temperature
-                above: 65
-      - type: entity
-        entity: sensor.solar_charger_temperature
-        icon: mdi:thermometer
-        color: amber
-        name: Charger
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: numeric_state
-            entity: sensor.solar_charger_temperature
-            above: 65
-          - condition: not
-            conditions:
-              - condition: numeric_state
-                entity: sensor.solar_charger_temperature
-                above: 80
-      - type: entity
-        entity: sensor.solar_charger_temperature
-        icon: mdi:thermometer
-        color: red
-        name: Charger
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: numeric_state
-            entity: sensor.solar_charger_temperature
-            above: 80
-      - type: entity
-        entity: sensor.battery_temperature
-        icon: mdi:thermometer
-        name: Batt temp
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: not
-            conditions:
-              - condition: numeric_state
-                entity: sensor.battery_temperature
-                above: 45
-      - type: entity
-        entity: sensor.battery_temperature
-        icon: mdi:thermometer
-        color: amber
-        name: Batt temp
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: numeric_state
-            entity: sensor.battery_temperature
-            above: 45
-          - condition: not
-            conditions:
-              - condition: numeric_state
-                entity: sensor.battery_temperature
-                above: 55
-      - type: entity
-        entity: sensor.battery_temperature
-        icon: mdi:thermometer
-        color: red
-        name: Batt temp
-        show_name: true
-        show_state: true
-        visibility:
-          - condition: numeric_state
-            entity: sensor.battery_temperature
-            above: 55
       - type: entity
         entity: sensor.inverter_load_percentage
         icon: mdi:gauge
@@ -839,13 +669,6 @@ views:
           - condition: numeric_state
             entity: sensor.inverter_load_percentage
             above: 90
-      - type: entity
-        entity: sensor.battery_voltage
-        icon: mdi:flash-triangle
-        color: teal
-        name: Batt V
-        show_name: true
-        show_state: true
       - type: entity
         entity: sensor.inverter_output_voltage
         icon: mdi:sine-wave
