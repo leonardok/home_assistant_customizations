@@ -3,7 +3,7 @@
 //
 // The card is the first card of the Now view and answers "is the system healthy?" on its own:
 //   HEADER  most important message (problem, or "All systems normal") + tonight's verdict chip;
-//           second line: second problem, or the "battery full, solar unused" opportunity.
+//           second line: second problem. Info such as "battery full, solar unused" sits below the flow.
 //   FLOW    Solar | Battery | Home on top, Gen centred below (no grid node: off-grid house).
 //   VITALS  chips under the flow on a phone; a "System health" panel beside the flow when the
 //           card is at least `wide_breakpoint` px wide.
@@ -335,7 +335,7 @@ class BeachFlow2Card extends HTMLElement {
     const probs = this._problems(m);
     const opp = probs.length < 2 ? this._opportunity(m) : null;
     const first = probs[0] || { level: "ok", text: "All systems normal", entity: "" };
-    const second = probs[1] || opp;
+    const second = probs[1];
     const more = probs.length > 2 ? probs.length - 2 : 0;
     const verdict = this._verdict(m);
     const line = (p, extra = "") => {
@@ -349,6 +349,8 @@ class BeachFlow2Card extends HTMLElement {
         <div class="hrow">${line(first)}<span class="verdict ${verdict.cls}" data-entity="${c.projection || ""}">${esc(verdict.text)}</span></div>
         ${second ? `<div class="hrow">${line(second, more ? ` <span class="more">+${more} more</span>` : "")}</div>` : ""}
       </div>`;
+    // Informational messages (e.g. "battery full, solar unused") go below the flow, never above it.
+    const below = opp ? `<div class="below">${line(opp)}</div>` : "";
 
     // ---------- flow
     const s = Math.max(0, this._num(c.solar, 0));
@@ -513,6 +515,7 @@ class BeachFlow2Card extends HTMLElement {
         ha-card { display: block; padding: 12px 14px 12px; position: relative; overflow: hidden; }
         ha-icon { --mdc-icon-size: clamp(15px, 4.6vw, 22px); color: var(--primary-text-color); flex: none; }
         .header { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; }
+        .below { margin-top: 8px; }
         .hrow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; justify-content: space-between; }
         .msg { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; min-width: 0; flex: 1 1 200px;
                color: var(--primary-text-color); cursor: pointer; }
@@ -566,6 +569,7 @@ class BeachFlow2Card extends HTMLElement {
           <div class="flowbox">${nb(flow)}</div>
           ${nb(vitals)}
         </div>
+        ${nb(below)}
       </ha-card>`;
 
     this.shadowRoot.querySelectorAll("[data-entity]").forEach((el) => {

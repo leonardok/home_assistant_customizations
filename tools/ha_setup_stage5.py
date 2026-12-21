@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ha_rename_entities import WS  # noqa: E402  (stdlib WebSocket client)
 
-RESOURCE_URL = "/local/beach-flow2-card.js?v=4"
+RESOURCE_URL = "/local/beach-flow2-card.js?v=5"
 ONE_DECIMAL = [
     "sensor.solar_energy_today", "sensor.home_energy_today", "sensor.battery_charged_today",
     "sensor.battery_discharged_today", "sensor.solar_unused_today", "sensor.solar_forecast_remaining_today",
