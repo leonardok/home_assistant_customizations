@@ -7,6 +7,7 @@ this script never writes to the inverter.
 
   python3 tools/modbus_probe.py 4500:13 4502 4509 4362
   python3 tools/modbus_probe.py --port /dev/ttyUSB0 --slave 1 0x1194:13
+  python3 tools/modbus_probe.py --compact 4495-4515     # one line per register
 """
 import argparse
 import os
@@ -78,23 +79,36 @@ def read_holding(fd, slave, address, count, retries=4, timeout=1.0):
     return None, last
 
 
-def parse_target(t):
-    addr, _, cnt = t.partition(":")
-    return int(addr, 0), int(cnt or 1)
+def parse_targets(items):
+    """ADDR, ADDR:COUNT (one block read) or FIRST-LAST (one read per register)."""
+    for t in items:
+        if "-" in t:
+            first, last = (int(x, 0) for x in t.split("-", 1))
+            for a in range(first, last + 1):
+                yield a, 1
+        else:
+            addr, _, cnt = t.partition(":")
+            yield int(addr, 0), int(cnt or 1)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("targets", nargs="+", help="ADDRESS[:COUNT], decimal or 0x hex")
+    ap.add_argument("targets", nargs="+", help="ADDRESS, ADDRESS:COUNT or FIRST-LAST (decimal or 0x hex)")
+    ap.add_argument("--compact", action="store_true", help="one line per read")
     ap.add_argument("--port", default=DEFAULT_PORT)
     ap.add_argument("--slave", type=int, default=1)
     args = ap.parse_args()
 
     fd = open_port(args.port)
     try:
-        for t in args.targets:
-            addr, count = parse_target(t)
+        for addr, count in parse_targets(args.targets):
             values, err = read_holding(fd, args.slave, addr, count)
+            if args.compact:
+                shown = err if err else " ".join(
+                    f"{v}" if v < 32768 else f"{v}({v - 65536})" for v in values)
+                print(f"{addr} 0x{addr:04X}: {shown}")
+                time.sleep(0.1)
+                continue
             if err:
                 print(f"{addr} (0x{addr:04X}) x{count}: ERROR {err}")
                 continue
