@@ -46,7 +46,15 @@ def read_frame(fd, expected_len, timeout):
     while time.monotonic() < deadline:
         r, _, _ = select.select([fd], [], [], 0.05)
         if r:
-            buf += os.read(fd, 256)
+            # Home Assistant has the same port open: it can drain the bytes
+            # between select() and read(), which raises EAGAIN here.
+            try:
+                chunk = os.read(fd, 256)
+            except (BlockingIOError, InterruptedError):
+                continue
+            if not chunk:
+                continue
+            buf += chunk
             if len(buf) >= 5 and buf[1] & 0x80:  # exception reply is always 5 bytes
                 return buf[:5]
             if len(buf) >= expected_len:
