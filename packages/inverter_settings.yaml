@@ -53,6 +53,23 @@ input_number:
     step: 5
     unit_of_measurement: "%"
 
+input_boolean:
+  inverter_buzzer_new:
+    name: Buzzer
+    icon: mdi:toggle-switch-outline
+  inverter_overload_restart_new:
+    name: Overload restart
+    icon: mdi:toggle-switch-outline
+  inverter_over_temperature_restart_new:
+    name: Over temperature restart
+    icon: mdi:toggle-switch-outline
+  inverter_lcd_backlight_new:
+    name: LCD backlight
+    icon: mdi:toggle-switch-outline
+  inverter_overload_to_bypass_new:
+    name: Overload to bypass
+    icon: mdi:toggle-switch-outline
+
 template:
   - sensor:
       - name: Output priority status
@@ -118,6 +135,46 @@ template:
           {% set cur = states('sensor.back_to_battery_soc')|int %}
           {% set new = states('input_number.inverter_back_to_battery_soc_new')|int(cur) %}
           {{ cur ~ ' %' if new == cur else cur ~ ' → ' ~ new ~ ' %' }}
+      - name: Buzzer status
+        unique_id: inverter_buzzer_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.buzzer_setting') }}"
+        state: >
+          {% set cur = 'On' if states('sensor.buzzer_setting')|int(0) == 1 else 'Off' %}
+          {% set new = 'On' if is_state('input_boolean.inverter_buzzer_new', 'on') else 'Off' %}
+          {{ cur if new == cur else cur ~ ' → ' ~ new }}
+      - name: Overload restart status
+        unique_id: inverter_overload_restart_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.overload_restart_setting') }}"
+        state: >
+          {% set cur = 'On' if states('sensor.overload_restart_setting')|int(0) == 1 else 'Off' %}
+          {% set new = 'On' if is_state('input_boolean.inverter_overload_restart_new', 'on') else 'Off' %}
+          {{ cur if new == cur else cur ~ ' → ' ~ new }}
+      - name: Over temperature restart status
+        unique_id: inverter_over_temperature_restart_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.over_temperature_restart_setting') }}"
+        state: >
+          {% set cur = 'On' if states('sensor.over_temperature_restart_setting')|int(0) == 1 else 'Off' %}
+          {% set new = 'On' if is_state('input_boolean.inverter_over_temperature_restart_new', 'on') else 'Off' %}
+          {{ cur if new == cur else cur ~ ' → ' ~ new }}
+      - name: LCD backlight status
+        unique_id: inverter_lcd_backlight_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.lcd_backlight_setting') }}"
+        state: >
+          {% set cur = 'On' if states('sensor.lcd_backlight_setting')|int(0) == 1 else 'Off' %}
+          {% set new = 'On' if is_state('input_boolean.inverter_lcd_backlight_new', 'on') else 'Off' %}
+          {{ cur if new == cur else cur ~ ' → ' ~ new }}
+      - name: Overload to bypass status
+        unique_id: inverter_overload_to_bypass_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.overload_to_bypass_setting') }}"
+        state: >
+          {% set cur = 'On' if states('sensor.overload_to_bypass_setting')|int(0) == 1 else 'Off' %}
+          {% set new = 'On' if is_state('input_boolean.inverter_overload_to_bypass_new', 'on') else 'Off' %}
+          {{ cur if new == cur else cur ~ ' → ' ~ new }}
   - binary_sensor:
       - name: Inverter SOC limits valid
         unique_id: inverter_soc_limits_valid
@@ -137,7 +194,12 @@ template:
              or '→' in states('sensor.max_ac_charge_current_status')
              or '→' in states('sensor.cut_off_soc_status')
              or '→' in states('sensor.back_to_utility_soc_status')
-             or '→' in states('sensor.back_to_battery_soc_status') }}
+             or '→' in states('sensor.back_to_battery_soc_status')
+             or '→' in states('sensor.buzzer_status')
+             or '→' in states('sensor.overload_restart_status')
+             or '→' in states('sensor.over_temperature_restart_status')
+             or '→' in states('sensor.lcd_backlight_status')
+             or '→' in states('sensor.overload_to_bypass_status') }}
 
 script:
   inverter_settings_save:
@@ -219,6 +281,29 @@ script:
             {% for i in items if i.new > i.cur %}{% set ns.out = ns.out + [i] %}{% endfor %}
             {% for i in items | reverse if i.new < i.cur %}{% set ns.out = ns.out + [i] %}{% endfor %}
             {{ ns.out }}
+      # On/off options: write only the ones that changed
+      - repeat:
+          for_each:
+            - [sensor.buzzer_setting, input_boolean.inverter_buzzer_new, 8497]
+            - [sensor.overload_restart_setting, input_boolean.inverter_overload_restart_new, 8499]
+            - [sensor.over_temperature_restart_setting, input_boolean.inverter_over_temperature_restart_new, 8500]
+            - [sensor.lcd_backlight_setting, input_boolean.inverter_lcd_backlight_new, 8501]
+            - [sensor.overload_to_bypass_setting, input_boolean.inverter_overload_to_bypass_new, 8503]
+          sequence:
+            - variables:
+                cur: "{{ states(repeat.item[0])|int(-1) }}"
+                new: "{{ 1 if is_state(repeat.item[1], 'on') else 0 }}"
+            - if:
+                - condition: template
+                  value_template: "{{ cur in [0, 1] and cur != new }}"
+              then:
+                - action: modbus.write_register
+                  data:
+                    hub: felicity
+                    slave: 1
+                    address: "{{ repeat.item[2] }}"
+                    value: "{{ new }}"
+                - delay: "00:00:01"
       - repeat:
           for_each: "{{ soc_writes }}"
           sequence:
@@ -240,6 +325,11 @@ script:
             - sensor.battery_cut_off_soc
             - sensor.back_to_utility_soc
             - sensor.back_to_battery_soc
+            - sensor.buzzer_setting
+            - sensor.overload_restart_setting
+            - sensor.over_temperature_restart_setting
+            - sensor.lcd_backlight_setting
+            - sensor.overload_to_bypass_setting
       - delay: "00:00:03"
       - action: script.inverter_settings_reset
 
@@ -302,6 +392,21 @@ script:
                     entity_id: "{{ repeat.item[1] }}"
                   data:
                     value: "{{ states(repeat.item[0])|int }}"
+      - repeat:
+          for_each:
+            - [sensor.buzzer_setting, input_boolean.inverter_buzzer_new, 8497]
+            - [sensor.overload_restart_setting, input_boolean.inverter_overload_restart_new, 8499]
+            - [sensor.over_temperature_restart_setting, input_boolean.inverter_over_temperature_restart_new, 8500]
+            - [sensor.lcd_backlight_setting, input_boolean.inverter_lcd_backlight_new, 8501]
+            - [sensor.overload_to_bypass_setting, input_boolean.inverter_overload_to_bypass_new, 8503]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: "{{ states(repeat.item[0])|int(-1) in [0, 1] }}"
+              then:
+                - action: "input_boolean.turn_{{ 'on' if states(repeat.item[0])|int == 1 else 'off' }}"
+                  target:
+                    entity_id: "{{ repeat.item[1] }}"
 
 automation:
   - id: inverter_settings_form_sync
@@ -319,6 +424,11 @@ automation:
           - sensor.battery_cut_off_soc
           - sensor.back_to_utility_soc
           - sensor.back_to_battery_soc
+          - sensor.buzzer_setting
+          - sensor.overload_restart_setting
+          - sensor.over_temperature_restart_setting
+          - sensor.lcd_backlight_setting
+          - sensor.overload_to_bypass_setting
         not_to:
           - unavailable
           - unknown

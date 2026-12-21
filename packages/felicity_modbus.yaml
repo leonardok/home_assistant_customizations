@@ -414,3 +414,35 @@ modbus:
         data_type: uint16
         unit_of_measurement: "%"
         scan_interval: 300
+
+      # --- Etapa 4: opções liga/desliga (0 = off, 1 = on) ---
+      - name: Buzzer setting
+        unique_id: felicity_set_buzzer
+        address: 0x2131
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: Overload restart setting
+        unique_id: felicity_set_overload_restart
+        address: 0x2133
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: Over temperature restart setting
+        unique_id: felicity_set_over_temperature_restart
+        address: 0x2134
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: LCD backlight setting
+        unique_id: felicity_set_lcd_backlight
+        address: 0x2135
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300
+      - name: Overload to bypass setting
+        unique_id: felicity_set_overload_to_bypass
+        address: 0x2137
+        input_type: holding
+        data_type: uint16
+        scan_interval: 300

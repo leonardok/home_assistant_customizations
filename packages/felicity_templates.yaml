@@ -96,3 +96,31 @@ template:
           inverter_code: "{{ states('sensor.inverter_fault_code') }}"
           bms_code: "{{ states('sensor.bms_fault_code') }}"
           battery_system_code: "{{ states('sensor.battery_system_fault_code') }}"
+  # Tradução do código de falha do inversor (tabela de códigos de falha do manual do IVEM6048-II, pág. 42-44).
+  # Suposição: o valor do registrador 0x1103 é o mesmo código mostrado no LCD.
+  - sensor:
+      - name: Inverter fault description
+        unique_id: felicity_inverter_fault_description
+        icon: mdi:alert-circle-outline
+        availability: "{{ has_value('sensor.inverter_fault_code') }}"
+        state: >
+          {% set faults = {
+            1: 'Bus voltage too high', 2: 'Bus voltage too low', 3: 'Bus soft start failed',
+            4: 'Inverter soft start failed', 5: 'Over current or surge (software)',
+            6: 'Over current or surge (hardware)', 7: 'Output voltage too low',
+            8: 'Output voltage too high', 9: 'Output short circuit', 10: 'Overload time out',
+            11: 'Battery voltage too high', 12: 'DC/DC over current', 13: 'PV voltage too high',
+            14: 'PV port short circuit', 15: 'PV power abnormal', 16: 'PV port over current',
+            17: 'Fan locked', 18: 'PV circuit over temperature', 19: 'Battery circuit over temperature',
+            20: 'Inverter circuit over temperature', 21: 'Internal over temperature',
+            22: 'DC/DC current sensor failed', 23: 'DC/DC #2 current sensor failed',
+            24: 'Inverter current sensor failed', 25: 'Output current sensor failed',
+            26: 'Sharing current sensor failed', 27: 'AC input and output wires swapped',
+            28: 'Single unit in parallel mode', 29: 'DC/DC soft start failed',
+            31: 'Convert H circuit over temperature', 32: 'LLC transformer over temperature',
+            33: 'LLC circuit over current', 34: 'CCCC over current (hardware)', 35: 'Bus over voltage',
+            40: 'CAN data loss', 41: 'Host data loss', 42: 'Synchronization data loss',
+            43: 'Current fed back into the inverter', 44: 'Firmware versions differ (parallel)'
+          } %}
+          {% set c = states('sensor.inverter_fault_code')|int(0) %}
+          {{ 'No fault' if c == 0 else 'F' ~ ('%02d' | format(c)) ~ ' ' ~ faults.get(c, 'Unknown fault') }}

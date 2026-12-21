@@ -1,0 +1,123 @@
+# Alertas da casa de praia: comunicação com o inversor, falhas e BMS.
+template:
+  - binary_sensor:
+      - name: Inverter communication
+        unique_id: felicity_inverter_communication
+        device_class: connectivity
+        state: >
+          {{ has_value('sensor.home_power') or has_value('sensor.battery_power')
+             or has_value('sensor.battery_state_of_charge') }}
+
+script:
+  beach_notify:
+    alias: Beach house notification
+    icon: mdi:bell-alert
+    mode: queued
+    fields:
+      title:
+        description: Notification title
+      message:
+        description: Notification text
+      tag:
+        description: Notification id, so a later message replaces the earlier one
+    sequence:
+      - action: persistent_notification.create
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          notification_id: "{{ tag | default('beach') }}"
+      - action: notify.mobile_app_leonardos_iphone_12_pro
+        continue_on_error: true
+        data:
+          title: "{{ title }}"
+          message: "{{ message }}"
+          data:
+            tag: "{{ tag | default('beach') }}"
+            # iOS: a later message with the same id replaces the earlier one
+            apns_headers:
+              apns-collapse-id: "{{ tag | default('beach') }}"
+
+automation:
+  - id: beach_inverter_communication_lost
+    alias: Beach - inverter communication lost
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.inverter_communication
+        to: "off"
+        for: "00:05:00"
+    actions:
+      - variables:
+          since: "{{ now() - timedelta(minutes=5) }}"
+      - action: script.beach_notify
+        data:
+          title: Inverter not responding
+          message: >
+            No data from the Felicity inverter for 5 minutes (USB cable, inverter or Home Assistant Modbus).
+            Last battery level: {{ states('sensor.battery_state_of_charge') if has_value('sensor.battery_state_of_charge') else 'unknown' }}.
+          tag: beach_inverter_comm
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: binary_sensor.inverter_communication
+            to: "on"
+      - action: script.beach_notify
+        data:
+          title: Inverter communication restored
+          message: >
+            Data is back after {{ ((now() - as_datetime(since)).total_seconds() / 60) | round(0) | int }} minutes.
+            Battery {{ states('sensor.battery_state_of_charge') }} %.
+          tag: beach_inverter_comm
+
+  - id: beach_inverter_fault
+    alias: Beach - inverter fault
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.inverter_fault
+        to: "on"
+        for: "00:01:00"
+    actions:
+      - action: script.beach_notify
+        data:
+          title: Inverter fault
+          message: >
+            {{ states('sensor.inverter_fault_description') }}
+            (inverter {{ states('sensor.inverter_fault_code') }},
+            BMS {{ states('sensor.bms_fault_code') }},
+            battery system {{ states('sensor.battery_system_fault_code') }}).
+          tag: beach_inverter_fault
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: binary_sensor.inverter_fault
+            to: "off"
+      - action: script.beach_notify
+        data:
+          title: Inverter fault cleared
+          message: All fault codes are back to 0.
+          tag: beach_inverter_fault
+
+  - id: beach_bms_communication_lost
+    alias: Beach - battery BMS communication lost
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.bms_communication
+        to: "off"
+        for: "00:02:00"
+    actions:
+      - action: script.beach_notify
+        data:
+          title: Battery BMS not communicating
+          message: >
+            The inverter lost communication with the battery BMS.
+            Check the battery communication cable.
+          tag: beach_bms_comm
+      - wait_for_trigger:
+          - trigger: state
+            entity_id: binary_sensor.bms_communication
+            to: "on"
+      - action: script.beach_notify
+        data:
+          title: Battery BMS communication restored
+          message: The inverter is talking to the battery BMS again.
+          tag: beach_bms_comm
