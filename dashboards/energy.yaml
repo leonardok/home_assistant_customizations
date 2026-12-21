@@ -1105,30 +1105,27 @@ views:
                 state_not: "on"
 
       # ---------------------------------------------------------------- S2 Today
+      # Compact one-row tiles (daily utility meters, 1 decimal). Tap opens history.
       - type: grid
         column_span: 2
         cards:
           - type: heading
             heading: Today
             heading_style: title
-          - type: statistic
-            entity: sensor.solar_energy_produced
+          - type: tile
+            entity: sensor.solar_energy_today
             name: Solar
             icon: mdi:solar-power
-            period:
-              calendar:
-                period: day
-            stat_type: change
+            color: orange
             grid_options:
               columns: 6
-          - type: entity
+          - type: tile
             entity: sensor.solar_forecast_remaining_today
             name: Still possible
             icon: mdi:weather-sunny
-            color: "#FFCC80"
+            color: amber
             grid_options:
               columns: 6
-              rows: 2
             visibility:
               - condition: state
                 entity: sensor.solar_forecast_remaining_today
@@ -1136,74 +1133,45 @@ views:
               - condition: state
                 entity: binary_sensor.night_mode
                 state_not: "on"
-          - type: statistic
-            entity: sensor.home_energy_consumed
+          - type: tile
+            entity: sensor.home_energy_today
             name: Home
             icon: mdi:home-lightning-bolt
-            period:
-              calendar:
-                period: day
-            stat_type: change
+            color: blue
             grid_options:
               columns: 6
-          - type: statistic
-            entity: sensor.battery_energy_charged
+          - type: tile
+            entity: sensor.battery_charged_today
             name: Charged
             icon: mdi:battery-arrow-up
-            period:
-              calendar:
-                period: day
-            stat_type: change
+            color: pink
             grid_options:
               columns: 6
-          - type: statistic
-            entity: sensor.battery_energy_discharged
+          - type: tile
+            entity: sensor.battery_discharged_today
             name: Discharged
             icon: mdi:battery-arrow-down
-            period:
-              calendar:
-                period: day
-            stat_type: change
+            color: teal
             grid_options:
               columns: 6
-          - type: statistic
-            entity: sensor.solar_unused_energy
+          - type: tile
+            entity: sensor.solar_unused_today
             name: Unused (est.)
             icon: mdi:solar-power-variant-outline
-            period:
-              calendar:
-                period: day
-            stat_type: change
+            color: amber
             grid_options:
               columns: 6
             visibility:
               - condition: state
                 entity: sensor.solar_expected_power
                 state_not: unavailable
-          # Generator: full-width tile by day, entity card (same height as the stats) at night
           - type: tile
             entity: sensor.generator_runtime_today
             name: Generator
             icon: mdi:engine
             color: deep-purple
             grid_options:
-              columns: 12
-            visibility:
-              - condition: state
-                entity: binary_sensor.night_mode
-                state_not: "on"
-          - type: entity
-            entity: sensor.generator_runtime_today
-            name: Generator
-            icon: mdi:engine
-            color: "#9575CD"
-            grid_options:
               columns: 6
-              rows: 2
-            visibility:
-              - condition: state
-                entity: binary_sensor.night_mode
-                state: "on"
 
       # ---------------------------------------------------------------- S3 Battery chart
       - type: grid

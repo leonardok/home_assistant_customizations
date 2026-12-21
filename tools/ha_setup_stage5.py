@@ -14,7 +14,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ha_rename_entities import WS  # noqa: E402  (stdlib WebSocket client)
 
-RESOURCE_URL = "/local/beach-flow2-card.js?v=4"  # bump ?v= on every card change so browsers reload it
+RESOURCE_URL = "/local/beach-flow2-card.js?v=4"
+ONE_DECIMAL = [
+    "sensor.solar_energy_today", "sensor.home_energy_today", "sensor.battery_charged_today",
+    "sensor.battery_discharged_today", "sensor.solar_unused_today", "sensor.solar_forecast_remaining_today",
+]  # bump ?v= on every card change so browsers reload it
 
 
 def main():
@@ -67,6 +71,16 @@ def main():
             else:
                 r = ws.call({"type": "energy/save_prefs", "energy_sources": sources})
                 print("energy forecast: linked" if r.get("success") else f"energy forecast: FAILED {r.get('error')}")
+    # 3. One decimal for the compact "Today" tiles
+    entries = {e["entity_id"]: e for e in (ws.call({"type": "config/entity_registry/list"}).get("result") or [])}
+    for eid in ONE_DECIMAL:
+        e = entries.get(eid)
+        if not e:
+            print(f"precision: {eid} not found yet (restart Home Assistant first)")
+            continue
+        r = ws.call({"type": "config/entity_registry/update", "entity_id": eid,
+                     "options_domain": "sensor", "options": {"display_precision": 1}})
+        print(f"precision: {eid} -> 1 decimal" if r.get("success") else f"precision: {eid} FAILED {r.get('error')}")
     ws.close()
 
 

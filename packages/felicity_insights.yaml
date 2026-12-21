@@ -546,3 +546,31 @@ template:
         icon: mdi:weather-sunny
         availability: "{{ fs.remaining_kwh is not none }}"
         state: "{{ fs.remaining_kwh | float(0) | round(1) }}"
+
+# Daily totals for the compact "Today" tiles on the Now view (reset at local midnight).
+utility_meter:
+  solar_energy_today:
+    name: Solar energy today
+    unique_id: felicity_solar_energy_today
+    source: sensor.solar_energy_produced
+    cycle: daily
+  home_energy_today:
+    name: Home energy today
+    unique_id: felicity_home_energy_today
+    source: sensor.home_energy_consumed
+    cycle: daily
+  battery_charged_today:
+    name: Battery charged today
+    unique_id: felicity_battery_charged_today
+    source: sensor.battery_energy_charged
+    cycle: daily
+  battery_discharged_today:
+    name: Battery discharged today
+    unique_id: felicity_battery_discharged_today
+    source: sensor.battery_energy_discharged
+    cycle: daily
+  solar_unused_today:
+    name: Solar unused today
+    unique_id: felicity_solar_unused_today
+    source: sensor.solar_unused_energy
+    cycle: daily
