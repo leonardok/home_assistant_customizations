@@ -6,11 +6,11 @@ input_select:
       - Utility first — generator first
       - Solar first — generator tops up
       - SBU — solar, then battery, then generator
+  # Opções em ordem do código do registrador 8492, começando em 1 (o IVEM não tem código 0 aqui)
   inverter_charge_priority_new:
     name: Charge priority
     icon: mdi:battery-charging-outline
     options:
-      - Utility first — generator first
       - Solar first — generator only without sun
       - Solar + Utility — both charge together
       - Only solar — never from generator
@@ -49,11 +49,12 @@ template:
         icon: mdi:pencil
         availability: "{{ has_value('sensor.inverter_charge_priority_code') }}"
         state: >
-          {% set s = ['Utility first', 'Solar first', 'Solar + Utility', 'Only solar'] %}
+          {% set s = {1: 'Solar first', 2: 'Solar + Utility', 3: 'Only solar'} %}
           {% set o = state_attr('input_select.inverter_charge_priority_new', 'options') %}
-          {% set cur = s[states('sensor.inverter_charge_priority_code')|int(2)] %}
+          {% set code = states('sensor.inverter_charge_priority_code')|int(2) %}
+          {% set cur = s.get(code, 'Code ' ~ code) %}
           {% set sel = states('input_select.inverter_charge_priority_new') %}
-          {% set new = s[o.index(sel)] if sel in o else cur %}
+          {% set new = s[o.index(sel) + 1] if sel in o else cur %}
           {{ cur if new == cur else cur ~ ' → ' ~ new }}
       - name: Max charge current status
         unique_id: inverter_max_charge_current_status
@@ -110,7 +111,7 @@ script:
               hub: felicity
               slave: 1
               address: 8492
-              value: "{{ c.index(states('input_select.inverter_charge_priority_new')) }}"
+              value: "{{ c.index(states('input_select.inverter_charge_priority_new')) + 1 }}"
           - delay: "00:00:01"
       - if:
           - condition: template
@@ -163,13 +164,13 @@ script:
               option: "{{ o[states('sensor.inverter_output_priority_code')|int] }}"
       - if:
           - condition: template
-            value_template: "{{ has_value('sensor.inverter_charge_priority_code') }}"
+            value_template: "{{ states('sensor.inverter_charge_priority_code')|int(0) in [1, 2, 3] }}"
         then:
           - action: input_select.select_option
             target:
               entity_id: input_select.inverter_charge_priority_new
             data:
-              option: "{{ c[states('sensor.inverter_charge_priority_code')|int] }}"
+              option: "{{ c[states('sensor.inverter_charge_priority_code')|int - 1] }}"
       - if:
           - condition: template
             value_template: "{{ has_value('sensor.inverter_max_charge_current_reading') }}"

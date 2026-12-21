@@ -78,7 +78,8 @@ modbus:
         unique_id: felicity_pv_a
         address: 0x1129
         input_type: holding
-        data_type: uint16
+        data_type: int16
+        min_value: 0
         scale: 0.1
         precision: 1
         unit_of_measurement: A
@@ -89,7 +90,8 @@ modbus:
         unique_id: felicity_pv_w
         address: 0x112A
         input_type: holding
-        data_type: uint16
+        data_type: int16
+        min_value: 0
         unit_of_measurement: W
         device_class: power
         state_class: measurement

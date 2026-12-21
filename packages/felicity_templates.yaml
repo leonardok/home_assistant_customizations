@@ -9,9 +9,11 @@ template:
         icon: mdi:battery-clock
         availability: "{{ states('sensor.bateria_descarga_w')|float(0) > 30 }}"
         state: >
+          {# Banco: 2x FLA48100 (51.2 V x 100 Ah = 5120 Wh cada). Ajuste se adicionar baterias. #}
+          {% set capacity_wh = 2 * 5120 %}
           {% set soc = states('sensor.felicity_bateria_soc')|float(0) %}
           {% set w = states('sensor.bateria_descarga_w')|float(1) %}
-          {{ ([soc - 10, 0]|max / 100 * 5120 / w) | round(1) }}
+          {{ ([soc - 10, 0]|max / 100 * capacity_wh / w) | round(1) }}
       - name: Inverter mode
         unique_id: inverter_mode_text
         icon: mdi:sine-wave
