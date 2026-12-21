@@ -13,6 +13,7 @@
 !/docs/
 /www/*
 !/www/beach-flow-card.js
+!/www/beach-flow2-card.js
 *.bak*
 secrets.yaml
 __pycache__/

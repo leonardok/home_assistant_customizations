@@ -407,3 +407,1119 @@ views:
                 name: Consumo
             grid_options:
               columns: full
+  # ===========================================================================================
+  # New views (design.md v4, Phase 1). Added after the existing two views, which are unchanged.
+  # Sensors: packages/felicity_insights.yaml. Live flow: www/beach-flow2-card.js.
+  # Inverter SOC limits used in colours/annotations: 5 % cut-off, 25 % generator starts,
+  # 30 % back to battery (keep in sync with the inverter limits; the charts read the sensors).
+  # ===========================================================================================
+  - title: Now
+    path: now
+    icon: mdi:home-battery
+    type: sections
+    max_columns: 2
+    dense_section_placement: true
+    badges:
+      - type: entity
+        entity: sensor.inverter_mode
+        icon: mdi:sine-wave
+        label:
+          - type: text
+            text: Mode
+        content: state
+      - type: entity
+        entity: sensor.inverter_load_percentage
+        icon: mdi:gauge
+        color: orange
+        label:
+          - type: text
+            text: Load
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.inverter_load_percentage
+            above: 70
+      - type: entity
+        entity: binary_sensor.generator_running
+        icon: mdi:engine
+        color: deep-purple
+        content:
+          - type: text
+            text: Generator ON
+        visibility:
+          - condition: state
+            entity: binary_sensor.generator_running
+            state: "on"
+      - type: entity
+        entity: sensor.battery_temperature
+        icon: mdi:thermometer-alert
+        color: red
+        label:
+          - type: text
+            text: Battery hot
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.battery_temperature
+            above: 45
+    sections:
+      # ---------------------------------------------------------------- S0 Status
+      - type: grid
+        column_span: 4
+        cards:
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |
+              {% set online = is_state('binary_sensor.inverter_communication', 'on') %}
+              {% set soc = states('sensor.battery_state_of_charge') | float(none) %}
+              {% set gen = states('sensor.back_to_utility_soc') | float(none) %}
+              {% set gen_on = is_state('binary_sensor.generator_running', 'on') %}
+              {% set ns = namespace(a=[], warn=false) %}
+              {% if not online %}
+                {% set since = states.binary_sensor.inverter_communication.last_changed if states.binary_sensor.inverter_communication is not none else now() %}
+                {% set mins = ((now() - since).total_seconds() / 60) | round(0) | int %}
+                {% set last = states('sensor.battery_soc_last_known') %}
+                {% set last_at = state_attr('sensor.battery_soc_last_known', 'updated_at') %}
+                {% set txt = 'Inverter offline since ' ~ (since | as_local).strftime('%H:%M') ~ ' (' ~ mins ~ ' min)' %}
+                {% if last | is_number and last_at %}
+                  {% set txt = txt ~ ' · last SOC ' ~ last | int ~ ' % at ' ~ (as_datetime(last_at) | as_local).strftime('%H:%M') %}
+                {% endif %}
+                {% set ns.a = ns.a + [['error', txt]] %}
+              {% endif %}
+              {% if is_state('binary_sensor.inverter_fault', 'on') %}
+                {% set ns.a = ns.a + [['error', 'Inverter fault: ' ~ states('sensor.inverter_fault_description')]] %}
+              {% endif %}
+              {% if is_state('binary_sensor.bms_communication', 'off') %}
+                {% set ch = states.binary_sensor.bms_communication.last_changed %}
+                {% set ns.a = ns.a + [['warning', 'Battery BMS not communicating since ' ~ (ch | as_local).strftime('%H:%M')]] %}
+              {% endif %}
+              {% if online and soc is not none and gen is not none and soc <= gen and not gen_on %}
+                {% set ns.a = ns.a + [['warning', 'Battery in generator zone (' ~ soc | int ~ ' %) · generator should be running']] %}
+              {% endif %}
+              {% if is_state('binary_sensor.bms_charge_stopped', 'on') %}
+                {% set ns.a = ns.a + [['warning', 'BMS stopped charging']] %}
+              {% endif %}
+              {% if is_state('binary_sensor.bms_discharge_stopped', 'on') %}
+                {% set ns.a = ns.a + [['warning', 'BMS stopped discharging']] %}
+              {% endif %}
+              {% if gen_on %}
+                {% set m = (states('sensor.generator_runtime_today') | float(0) * 60) | round(0) | int %}
+                {% set ns.a = ns.a + [['info', 'Generator running · ' ~ m ~ ' min today']] %}
+              {% endif %}
+              {% set p = 'sensor.battery_soc_projected_sunrise' %}
+              {% set g_at = state_attr(p, 'generator_at') %}
+              {% if online and is_state('binary_sensor.night_mode', 'on') and g_at and not gen_on %}
+                {% set c_at = state_attr(p, 'cutoff_at') %}
+                {% set txt = 'Tonight: generator needed around ' ~ (as_datetime(g_at) | as_local).strftime('%H:%M') %}
+                {% if c_at %}
+                  {% set txt = txt ~ ' · power off ≈ ' ~ (as_datetime(c_at) | as_local).strftime('%H:%M') ~ ' if no generator' %}
+                {% endif %}
+                {% set ns.a = ns.a + [['warning', txt]] %}
+              {% endif %}
+              {% if ns.a | length == 0 %}
+              <font color="#9e9e9e"><font color="#43a047"><ha-icon icon="mdi:check-circle"></ha-icon></font> All systems normal</font>
+              {% endif %}
+              {% for kind, txt in ns.a %}
+              <ha-alert alert-type="{{ kind }}">{{ txt }}</ha-alert>
+              {% endfor %}
+              {% if online and is_state('binary_sensor.battery_full', 'on') %}
+                {% set fs = states('sensor.battery_full_since') %}
+                {% set since = (as_datetime(fs) | as_local).strftime('%H:%M') if fs not in ['unknown', 'unavailable', 'none', ''] else none %}
+                {% set spare = states('sensor.solar_spare_power') | float(none) %}
+                {% set head = 'Battery full since ' ~ since if since else 'Battery full' %}
+                {% if spare is not none and spare >= 200 %}
+              <ha-alert alert-type="success">{{ head }} · ≈ {{ (spare / 1000) | round(1) }} kW solar unused — good time for AC pre-cooling or pool pump</ha-alert>
+                {% else %}
+              <ha-alert alert-type="success">{{ head }} · solar is being limited — good time for heavy loads</ha-alert>
+                {% endif %}
+              {% endif %}
+
+      # ---------------------------------------------------------------- S1 Battery & tonight (hero)
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Battery & tonight
+            heading_style: title
+            badges:
+              - type: entity
+                entity: sensor.battery_state_of_charge_bms
+                icon: mdi:battery-heart-variant
+                color: green
+                content:
+                  - type: text
+                    text: BMS
+                  - type: state
+          # keep in sync with inverter limits (5/25/30)
+          - type: tile
+            entity: sensor.battery_state_of_charge
+            name: Battery
+            color: green
+            vertical: false
+            grid_options:
+              columns: full
+              rows: 2
+            features_position: bottom
+            features:
+              - type: bar-gauge
+                min: 0
+                max: 100
+                segments:
+                  - from: 0
+                    color: "#B71C1C"
+                  - from: 5
+                    color: "#EF5350"
+                  - from: 30
+                    color: "#FDD835"
+                  - from: 50
+                    color: "#66BB6A"
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |
+              {% set p = 'sensor.battery_soc_projected_sunrise' %}
+              {% set a = states[p].attributes if states[p] is not none else {} %}
+              {% set chg = states('sensor.battery_charge_power') | float(none) %}
+              {% set dis = states('sensor.battery_discharge_power') | float(none) %}
+              {% set gen = states('sensor.back_to_utility_soc') | float(25) %}
+              {% set ac_w = states('input_number.ac_load_estimate_w') | float(600) | int %}
+              {% set ac_h = states('input_number.ac_hours_per_night') | float(8) %}
+              {% macro pw(w) -%}{{ ((w / 1000) | round(2)) ~ ' kW' if w >= 1000 else (w | round(0) | int) ~ ' W' }}{%- endmacro %}
+              {% macro hm(x) -%}{{ (as_datetime(x) | as_local).strftime('%H:%M') if x else '—' }}{%- endmacro %}
+              {% macro dur(h) -%}{%- set m = ((h | float(0)) * 12) | round(0) | int * 5 -%}{{ ([m // 60 ~ ' h' if m >= 60 else '', m % 60 ~ ' min' if m % 60 or m < 60 else ''] | reject('eq', '') | join(' ')) }}{%- endmacro %}
+              {% macro chip(v) -%}
+              {%- if v is none -%}
+              {%- elif v == 'gen' -%} <font color="#EF5350"><ha-icon icon="mdi:engine"></ha-icon> Generator needed</font>
+              {%- elif v >= gen + 15 -%} <font color="#66BB6A"><ha-icon icon="mdi:check-circle"></ha-icon> OK</font>
+              {%- else -%} <font color="#FFA000"><ha-icon icon="mdi:alert"></ha-icon> Tight</font>
+              {%- endif -%}
+              {%- endmacro %}
+              {% macro scen(soc_v, at, first) -%}{{ ('generator ' if first else '') ~ '≈ ' ~ hm(at) if at else '≈ ' ~ soc_v ~ ' %' }}{%- endmacro %}
+              {% if chg is none or dis is none %}
+              <font color="#9e9e9e"><ha-icon icon="mdi:battery-unknown"></ha-icon> No live battery data</font>
+              {% else %}
+                {% if chg > 20 %}
+              <font color="#F06292"><ha-icon icon="mdi:battery-arrow-up"></ha-icon> Charging {{ pw(chg) }}</font>
+                {%- elif dis > 20 %}
+              <font color="#4DB6AC"><ha-icon icon="mdi:battery-arrow-down"></ha-icon> Discharging {{ pw(dis) }}</font>
+                {%- else %}
+              <font color="#9e9e9e"><ha-icon icon="mdi:battery"></ha-icon> Idle</font>
+                {%- endif %}
+                {%- set fsince = states('sensor.battery_full_since') %}
+                {%- if is_state('binary_sensor.battery_full', 'on') and fsince not in ['unknown', 'unavailable'] %} · full since {{ hm(fsince) }}{% endif %}
+              {% endif %}
+
+              {% if states(p) in ['unavailable', 'unknown'] and a.get('mode') != 'day' %}
+              ## Projection unavailable
+              <font color="#9e9e9e">Waiting for live data from the inverter.</font>
+              {% elif is_state('binary_sensor.generator_running', 'on') %}
+              ## Generator running <font color="#9575CD"><ha-icon icon="mdi:engine"></ha-icon> ON</font>
+              <font color="#9e9e9e">{{ states('sensor.ac_input_voltage') | int(0) }} V on the inverter input · {{ (states('sensor.generator_runtime_today') | float(0) * 60) | round(0) | int }} min today · stop it when the battery is back above {{ states('sensor.back_to_battery_soc') | int(30) }} %</font>
+              {% elif a.get('mode') == 'night' %}
+                {% set worst = states(p) | int %}
+                {% set best = a.get('best') | int(worst) %}
+                {% if a.get('generator_at') %}
+              ## Generator needed ≈ {{ hm(a.generator_at) }} {{ chip('gen') }}
+              <font color="#9e9e9e">battery reaches {{ gen | int }} % at ≈ {{ hm(a.generator_at) }} if load stays {{ pw(a.get('rate_high_w') | float(0)) }} · {{ dur(a.get('hours_left')) }} to sunrise takeover</font>
+
+              Generator ≈ {{ hm(a.generator_at) }}{% if a.get('cutoff_at') %} · power off ≈ {{ hm(a.cutoff_at) }} if no generator{% endif %}
+                {% else %}
+              ## ≈ {{ worst }} % at sunrise ({{ hm(a.get('takeover')) }}) {{ chip(worst) }}
+              <font color="#9e9e9e">{% if best != worst %}range {{ worst }}–{{ best }} % · if load stays {{ a.get('rate_low_w') | int }}–{{ a.get('rate_high_w') | int }} W{% else %}if load stays {{ a.get('rate_high_w') | int }} W{% endif %} · {{ dur(a.get('hours_left')) }} left</font>
+
+              Generator: not needed
+                {% endif %}
+                {% if not a.get('acs_in_load', false) %}
+
+              <font color="#9e9e9e">+1 AC: {{ scen(a.get('ac1_soc'), a.get('ac1_generator_at'), true) }} · +2 ACs: {{ scen(a.get('ac2_soc'), a.get('ac2_generator_at'), false) }} (est. {{ ac_w }} W each, {{ ac_h | round(1) | string | replace('.0', '') }} h)</font>
+                {% endif %}
+              {% elif a.get('preview') is not none %}
+                {% set pv = a.get('preview') | int %}
+                {% if a.get('preview_generator_at') %}
+              ## Tonight: generator needed ≈ {{ hm(a.preview_generator_at) }} {{ chip('gen') }}
+                {% else %}
+              ## Tonight preview ≈ {{ pv }} % at sunrise {{ chip(pv) }}
+                {% endif %}
+              <font color="#9e9e9e">if load is like last night ({{ states('sensor.last_night_drain') | int }} W) · {% if a.get('preview_from') == 'now' %}from {{ a.get('preview_start_soc') | int }} % now{% else %}from full at {{ hm(a.get('evening_start')) }}{% endif %}</font>
+
+              <font color="#9e9e9e">+1 AC: {{ scen(a.get('ac1_preview_soc'), a.get('ac1_preview_generator_at'), true) }} · +2 ACs: {{ scen(a.get('ac2_preview_soc'), a.get('ac2_preview_generator_at'), false) }} (est. {{ ac_w }} W each, {{ ac_h | round(1) | string | replace('.0', '') }} h)</font>
+              {% else %}
+              ## Tonight preview after the first night
+              <font color="#9e9e9e">The preview uses last night's measured drain. It appears after the first full night with this dashboard.</font>
+              {% endif %}
+          - type: tile
+            entity: sensor.battery_energy_to_generator
+            name: Above generator
+            icon: mdi:battery-clock
+            color: teal
+            grid_options:
+              columns: 12
+          - type: tile
+            entity: sensor.battery_generator_at
+            name: Generator at
+            icon: mdi:engine
+            color: deep-purple
+            grid_options:
+              columns: 12
+            visibility:
+              - condition: state
+                entity: binary_sensor.night_mode
+                state: "on"
+              - condition: state
+                entity: sensor.battery_generator_at
+                state_not: unavailable
+              - condition: state
+                entity: sensor.battery_generator_at
+                state_not: unknown
+          - type: tile
+            entity: sensor.solar_takeover_time
+            name: Sunrise takeover
+            icon: mdi:weather-sunset-up
+            color: orange
+            grid_options:
+              columns: 12
+            visibility:
+              - condition: state
+                entity: binary_sensor.night_mode
+                state: "on"
+              - condition: or
+                conditions:
+                  - condition: state
+                    entity: sensor.battery_generator_at
+                    state: unavailable
+                  - condition: state
+                    entity: sensor.battery_generator_at
+                    state: unknown
+          - type: tile
+            entity: sensor.battery_full_time_today
+            name: Full for
+            icon: mdi:battery-check
+            color: green
+            grid_options:
+              columns: 12
+            visibility:
+              - condition: state
+                entity: binary_sensor.night_mode
+                state_not: "on"
+
+      # ---------------------------------------------------------------- S2 Live
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Live
+            heading_style: title
+          - type: custom:beach-flow2-card
+            solar: sensor.solar_power
+            battery: sensor.battery_power
+            battery_soc: sensor.battery_state_of_charge
+            home: sensor.home_power
+            gen_running: binary_sensor.generator_running
+            gen_voltage: sensor.ac_input_voltage
+            online: binary_sensor.inverter_communication
+            battery_full: binary_sensor.battery_full
+            soc_cutoff: sensor.battery_cut_off_soc
+            soc_gen_start: sensor.back_to_utility_soc
+            soc_gen_stop: sensor.back_to_battery_soc
+            last_soc: sensor.battery_soc_last_known
+            grid_options:
+              columns: full
+
+      # ---------------------------------------------------------------- S3 Today
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Today
+            heading_style: title
+          - type: statistic
+            entity: sensor.solar_energy_produced
+            name: Solar
+            icon: mdi:solar-power
+            period:
+              calendar:
+                period: day
+            stat_type: change
+            grid_options:
+              columns: 6
+          - type: entity
+            entity: sensor.solar_forecast_remaining_today
+            name: Still possible
+            icon: mdi:weather-sunny
+            color: "#FFCC80"
+            grid_options:
+              columns: 6
+              rows: 2
+            visibility:
+              - condition: state
+                entity: sensor.solar_forecast_remaining_today
+                state_not: unavailable
+              - condition: state
+                entity: binary_sensor.night_mode
+                state_not: "on"
+          - type: statistic
+            entity: sensor.home_energy_consumed
+            name: Home
+            icon: mdi:home-lightning-bolt
+            period:
+              calendar:
+                period: day
+            stat_type: change
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.battery_energy_charged
+            name: Charged
+            icon: mdi:battery-arrow-up
+            period:
+              calendar:
+                period: day
+            stat_type: change
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.battery_energy_discharged
+            name: Discharged
+            icon: mdi:battery-arrow-down
+            period:
+              calendar:
+                period: day
+            stat_type: change
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.solar_unused_energy
+            name: Unused (est.)
+            icon: mdi:solar-power-variant-outline
+            period:
+              calendar:
+                period: day
+            stat_type: change
+            grid_options:
+              columns: 6
+            visibility:
+              - condition: state
+                entity: sensor.solar_expected_power
+                state_not: unavailable
+          # Generator: full-width tile by day, entity card (same height as the stats) at night
+          - type: tile
+            entity: sensor.generator_runtime_today
+            name: Generator
+            icon: mdi:engine
+            color: deep-purple
+            grid_options:
+              columns: 12
+            visibility:
+              - condition: state
+                entity: binary_sensor.night_mode
+                state_not: "on"
+          - type: entity
+            entity: sensor.generator_runtime_today
+            name: Generator
+            icon: mdi:engine
+            color: "#9575CD"
+            grid_options:
+              columns: 6
+              rows: 2
+            visibility:
+              - condition: state
+                entity: binary_sensor.night_mode
+                state: "on"
+
+      # ---------------------------------------------------------------- S4 Battery chart
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Battery · last 18 h and until sunrise
+            heading_style: title
+          - type: custom:apexcharts-card
+            grid_options:
+              columns: full
+              rows: auto
+            graph_span: 30h
+            span:
+              end: hour
+              offset: +12h
+            update_interval: 5min
+            cache: true
+            zoom: false
+            header:
+              show: false
+            now:
+              show: true
+              label: Now
+            yaxis:
+              - min: 0
+                max: 100
+                decimals: 0
+                apex_config:
+                  tickAmount: 4
+                  labels:
+                    minWidth: 40
+            apex_config:
+              chart:
+                height: 200
+                animations:
+                  enabled: false
+              legend:
+                show: true
+                position: bottom
+              responsive:
+                - breakpoint: 700
+                  options:
+                    chart:
+                      height: 170
+                    legend:
+                      show: false
+              xaxis:
+                labels:
+                  format: HH:mm
+              annotations:
+                yaxis:
+                  - y: 0
+                    y2: "[[[ const v = Number(states['sensor.back_to_utility_soc']?.state); return isNaN(v) ? 25 : v; ]]]"
+                    fillColor: "#EF5350"
+                    opacity: 0.08
+                    borderColor: transparent
+                    label:
+                      text: "[[[ const v = Number(states['sensor.back_to_utility_soc']?.state); return `Generator starts ${isNaN(v) ? 25 : v} %`; ]]]"
+                      position: left
+                      textAnchor: start
+                      offsetX: 4
+                      offsetY: 16
+                      borderColor: transparent
+                      style:
+                        background: "#c62828"
+                        color: "#ffffff"
+                        fontSize: 10px
+                  - y: "[[[ const v = Number(states['sensor.back_to_battery_soc']?.state); return isNaN(v) ? 30 : v; ]]]"
+                    borderColor: "#9E9E9E"
+                    strokeDashArray: 5
+                    label:
+                      text: "[[[ const v = Number(states['sensor.back_to_battery_soc']?.state); return `Back to battery ${isNaN(v) ? 30 : v} %`; ]]]"
+                      position: left
+                      textAnchor: start
+                      offsetX: 4
+                      borderColor: transparent
+                      style:
+                        background: "#616161"
+                        color: "#ffffff"
+                        fontSize: 10px
+                  - y: "[[[ const v = Number(states['sensor.battery_cut_off_soc']?.state); return isNaN(v) ? 5 : v; ]]]"
+                    borderColor: "#B71C1C"
+                    label:
+                      text: "[[[ const v = Number(states['sensor.battery_cut_off_soc']?.state); return `Cut-off ${isNaN(v) ? 5 : v} %`; ]]]"
+                      position: right
+                      textAnchor: end
+                      borderColor: transparent
+                      style:
+                        background: "#B71C1C"
+                        color: "#ffffff"
+                        fontSize: 10px
+                points: |
+                  [[[
+                    const p = states['sensor.battery_soc_projected_sunrise'];
+                    if (!p || p.attributes.mode !== 'night' || isNaN(Number(p.state)) || !p.attributes.takeover) return [];
+                    const a = p.attributes;
+                    const x = new Date(a.generator_at || a.takeover).getTime();
+                    const y = a.generator_at ? Number(states['sensor.back_to_utility_soc']?.state) || 25 : Number(p.state);
+                    const text = a.generator_at ? `≈ ${new Date(a.generator_at).toTimeString().slice(0, 5)}` : `≈ ${p.state} %`;
+                    return [{ x, y, marker: { size: 3, fillColor: a.generator_at ? '#EF5350' : '#9E9E9E', strokeWidth: 0 },
+                              label: { text, borderColor: 'transparent', offsetY: a.generator_at ? -6 : 22,
+                                       style: { background: a.generator_at ? '#c62828' : '#757575', color: '#ffffff', fontSize: '11px' } } }];
+                  ]]]
+            series:
+              - entity: sensor.battery_state_of_charge
+                name: Battery
+                type: area
+                color: "#66BB6A"
+                opacity: 0.15
+                fade: false
+                stroke_width: 2
+                unit: "%"
+                extend_to: now
+                statistics:
+                  type: mean
+                  period: 5minute
+              - entity: sensor.battery_soc_projected_sunrise
+                name: Projection
+                type: line
+                color: "[[[ return states['sensor.battery_soc_projected_sunrise']?.attributes?.generator_at ? '#EF5350' : '#9E9E9E'; ]]]"
+                stroke_width: 2
+                stroke_dash: 4
+                curve: straight
+                unit: "%"
+                extend_to: false
+                show:
+                  in_legend: true
+                data_generator: |
+                  const a = entity.attributes;
+                  const soc = Number(hass.states['sensor.battery_state_of_charge']?.state);
+                  if (a.mode !== 'night' || entity.state === 'unavailable' || isNaN(Number(entity.state)) || !a.takeover || isNaN(soc)) return [];
+                  const pts = [[Date.now(), soc]];
+                  if (a.generator_at) {
+                    pts.push([new Date(a.generator_at).getTime(), Number(hass.states['sensor.back_to_utility_soc']?.state) || 25]);
+                    if (a.cutoff_at) pts.push([new Date(a.cutoff_at).getTime(), Number(hass.states['sensor.battery_cut_off_soc']?.state) || 5]);
+                    else pts.push([new Date(a.takeover).getTime(), Number(entity.state)]);
+                  } else {
+                    pts.push([new Date(a.takeover).getTime(), Number(entity.state)]);
+                  }
+                  return pts;
+              - entity: sensor.battery_soc_projected_sunrise
+                name: Projection range
+                type: rangeArea
+                color: "#9E9E9E"
+                opacity: 0.15
+                curve: straight
+                unit: "%"
+                extend_to: false
+                data_generator: |
+                  const a = entity.attributes;
+                  const soc = Number(hass.states['sensor.battery_state_of_charge']?.state);
+                  const w = Number(entity.state), b = Number(a.best);
+                  if (a.mode !== 'night' || a.generator_at || isNaN(w) || isNaN(b) || !a.takeover || isNaN(soc)) return [];
+                  return [[Date.now(), [soc, soc]], [new Date(a.takeover).getTime(), [w, b]]];
+              - entity: sensor.battery_soc_projected_sunrise
+                name: Tonight preview
+                type: line
+                color: "#9E9E9E"
+                opacity: 0.7
+                stroke_width: 1.5
+                stroke_dash: 4
+                curve: straight
+                unit: "%"
+                extend_to: false
+                data_generator: |
+                  const a = entity.attributes;
+                  if (a.mode !== 'day' || a.preview === null || a.preview === undefined || !a.evening_start || !a.takeover) return [];
+                  return [[new Date(a.evening_start).getTime(), Number(a.preview_start_soc)],
+                          [new Date(a.takeover).getTime(), Number(a.preview)]];
+              # Night shading: a stepline area at 100 % from sunset to 05:15-ish sunrise, white 4 %
+              - entity: sun.sun
+                name: Night
+                type: area
+                curve: stepline
+                color: "#ffffff"
+                opacity: 0.04
+                fade: false
+                stroke_width: 0
+                extend_to: false
+                show:
+                  in_legend: false
+                  in_header: false
+                  legend_value: false
+                data_generator: |
+                  const s = new Date(entity.attributes.next_setting), r = new Date(entity.attributes.next_rising);
+                  if (isNaN(s) || isNaN(r)) return [];
+                  const day = 86400000, pts = [];
+                  const set0 = s.getTime() - 3 * day, rise0 = r.getTime() - 3 * day;
+                  for (let i = 0; i < 6; i++) {
+                    const ss = set0 + i * day;
+                    const rr = rise0 + i * day + (rise0 < set0 ? day : 0);
+                    pts.push([ss, 100], [rr, 0]);
+                  }
+                  return pts.sort((x, y) => x[0] - y[0]);
+
+      # ---------------------------------------------------------------- S5 Power chart
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Power · same window
+            heading_style: title
+          - type: custom:apexcharts-card
+            grid_options:
+              columns: full
+              rows: auto
+            graph_span: 30h
+            span:
+              end: hour
+              offset: +12h
+            update_interval: 5min
+            cache: true
+            zoom: false
+            header:
+              show: false
+            now:
+              show: true
+              label: Now
+            yaxis:
+              - decimals: 0
+                apex_config:
+                  labels:
+                    minWidth: 40
+                    formatter: "[[[ return (v) => Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)} kW` : `${Math.round(v)} W`; ]]]"
+            apex_config:
+              chart:
+                height: 200
+                animations:
+                  enabled: false
+              legend:
+                show: true
+                position: bottom
+              responsive:
+                - breakpoint: 700
+                  options:
+                    chart:
+                      height: 170
+                    legend:
+                      show: false
+              xaxis:
+                labels:
+                  format: HH:mm
+            all_series_config:
+              unit: W
+              extend_to: false
+            series:
+              - entity: sensor.solar_power
+                name: Solar
+                type: area
+                color: "#FF9800"
+                opacity: 0.35
+                fade: false
+                stroke_width: 1
+                statistics:
+                  type: mean
+                  period: 5minute
+              # past: 5-min statistics of the Forecast.Solar mirror
+              - entity: sensor.solar_expected_power
+                name: Expected solar
+                type: line
+                color: "#FFCC80"
+                stroke_width: 1.5
+                stroke_dash: 4
+                statistics:
+                  type: mean
+                  period: 5minute
+              # future: hourly forecast from the Energy dashboard (Forecast.Solar must be set
+              # as "Solar production forecast" in Settings > Dashboards > Energy)
+              - entity: sensor.solar_expected_power
+                name: Expected solar (forecast)
+                type: line
+                color: "#FFCC80"
+                stroke_width: 1.5
+                stroke_dash: 4
+                show:
+                  in_legend: false
+                data_generator: |
+                  try {
+                    const res = await hass.callWS({ type: 'energy/solar_forecast' });
+                    const sum = {};
+                    for (const entry of Object.values(res || {})) {
+                      for (const [t, wh] of Object.entries(entry.wh_hours || {})) {
+                        const ts = new Date(t).getTime() + 1800000;
+                        sum[ts] = (sum[ts] || 0) + Number(wh);
+                      }
+                    }
+                    const now = Date.now();
+                    return Object.entries(sum).map(([t, w]) => [Number(t), w]).filter((p) => p[0] >= now - 3600000).sort((a, b) => a[0] - b[0]);
+                  } catch (e) {
+                    return [];
+                  }
+              - entity: sensor.home_power
+                name: Home
+                type: line
+                color: "#42A5F5"
+                stroke_width: 2
+                statistics:
+                  type: mean
+                  period: 5minute
+              - entity: sensor.battery_charge_power
+                name: Battery charge
+                type: area
+                color: "#F06292"
+                opacity: 0.3
+                fade: false
+                stroke_width: 1
+                statistics:
+                  type: mean
+                  period: 5minute
+              - entity: sensor.battery_discharge_power
+                name: Battery discharge
+                type: area
+                color: "#4DB6AC"
+                opacity: 0.3
+                fade: false
+                stroke_width: 1
+                transform: "return x === null ? null : -x;"
+                statistics:
+                  type: mean
+                  period: 5minute
+
+  - title: Trends
+    path: trends
+    icon: mdi:chart-bar
+    type: sections
+    max_columns: 2
+    dense_section_placement: true
+    sections:
+      # ---------------------------------------------------------------- S0 Last 14 nights
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Last 14 nights
+            heading_style: title
+          - type: heading
+            heading: Data since 19 Dec
+            heading_style: subtitle
+          - type: custom:apexcharts-card
+            grid_options:
+              columns: full
+              rows: auto
+            graph_span: 14d
+            span:
+              end: day
+            update_interval: 30min
+            cache: true
+            zoom: false
+            header:
+              show: true
+              title: Morning low
+              show_states: false
+            yaxis:
+              - min: 0
+                max: 100
+                decimals: 0
+                apex_config:
+                  tickAmount: 4
+                  labels:
+                    minWidth: 40
+            apex_config:
+              chart:
+                height: 180
+                animations:
+                  enabled: false
+              markers:
+                size: [7, 7, 7, 0]
+                strokeWidth: 0
+              legend:
+                show: true
+                position: bottom
+              responsive:
+                - breakpoint: 700
+                  options:
+                    chart:
+                      height: 150
+                    legend:
+                      show: false
+              annotations:
+                yaxis:
+                  - y: 0
+                    y2: "[[[ const v = Number(states['sensor.back_to_utility_soc']?.state); return isNaN(v) ? 25 : v; ]]]"
+                    fillColor: "#EF5350"
+                    opacity: 0.08
+                    borderColor: transparent
+                  - y: "[[[ const v = Number(states['sensor.back_to_battery_soc']?.state); return isNaN(v) ? 30 : v; ]]]"
+                    borderColor: "#9E9E9E"
+                    strokeDashArray: 5
+            all_series_config:
+              type: line
+              unit: "%"
+              stroke_width: 0
+              extend_to: false
+              statistics:
+                type: min
+                period: day
+                align: middle
+            series:
+              - entity: sensor.battery_state_of_charge
+                name: Good ≥ 50 %
+                color: "#66BB6A"
+                transform: "return x === null ? null : (x >= 50 ? x : null);"
+              - entity: sensor.battery_state_of_charge
+                name: Low 30–50 %
+                color: "#FDD835"
+                transform: "return x === null ? null : (x >= 30 && x < 50 ? x : null);"
+              - entity: sensor.battery_state_of_charge
+                name: Generator zone < 30 %
+                color: "#EF5350"
+                transform: "return x === null ? null : (x < 30 ? x : null);"
+              - entity: sensor.battery_state_of_charge
+                name: Morning low
+                color: "#9E9E9E"
+                stroke_width: 1
+                show:
+                  in_legend: false
+          - type: statistics-graph
+            chart_type: bar
+            period: day
+            days_to_show: 14
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.battery_energy_discharged
+                name: Night use (kWh, by day)
+                color: "#4DB6AC"
+            grid_options:
+              columns: full
+
+      # ---------------------------------------------------------------- S1 Daily energy
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Daily energy
+            heading_style: title
+          - type: heading
+            heading: Data since 19 Dec · estimates marked (est.)
+            heading_style: subtitle
+          - type: custom:apexcharts-card
+            grid_options:
+              columns: full
+              rows: auto
+            graph_span: 14d
+            span:
+              end: day
+            update_interval: 30min
+            cache: true
+            zoom: false
+            stacked: true
+            header:
+              show: true
+              show_states: true
+              colorize_states: true
+            yaxis:
+              - min: 0
+                decimals: 0
+                apex_config:
+                  labels:
+                    minWidth: 40
+            apex_config:
+              chart:
+                height: 220
+                animations:
+                  enabled: false
+              legend:
+                show: true
+                position: bottom
+              responsive:
+                - breakpoint: 700
+                  options:
+                    chart:
+                      height: 190
+                    legend:
+                      show: false
+            all_series_config:
+              type: column
+              unit: kWh
+              float_precision: 1
+              statistics:
+                type: change
+                period: day
+                align: middle
+              show:
+                header_stats:
+                  - sum
+            series:
+              - entity: sensor.solar_energy_produced
+                name: Solar
+                color: "#FF9800"
+                stack_group: solar
+              - entity: sensor.solar_unused_energy
+                name: Unused (est.)
+                color: "#FFCC80"
+                stack_group: solar
+              - entity: sensor.home_energy_consumed
+                name: Home
+                color: "#42A5F5"
+                stack_group: home
+              - entity: sensor.inverter_losses_energy
+                name: Inverter losses (est.)
+                color: "#90A4AE"
+                stack_group: losses
+
+      # ---------------------------------------------------------------- S2 This month
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: This month
+            heading_style: title
+          - type: statistic
+            entity: sensor.solar_energy_produced
+            name: Solar
+            icon: mdi:solar-power
+            period:
+              calendar:
+                period: month
+            stat_type: change
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.home_energy_consumed
+            name: Home
+            icon: mdi:home-lightning-bolt
+            period:
+              calendar:
+                period: month
+            stat_type: change
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.solar_unused_energy
+            name: Unused (est.)
+            icon: mdi:solar-power-variant-outline
+            period:
+              calendar:
+                period: month
+            stat_type: change
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.generator_runtime_total
+            name: Generator
+            icon: mdi:engine
+            period:
+              calendar:
+                period: month
+            stat_type: change
+            grid_options:
+              columns: 6
+
+      # ---------------------------------------------------------------- S3 Last 48 h
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Last 48 h
+            heading_style: title
+          - type: history-graph
+            hours_to_show: 48
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.inverter_mode
+                name: Inverter mode
+              - entity: binary_sensor.night_mode
+                name: Night (on battery)
+                color: "#4DB6AC"
+              - entity: binary_sensor.battery_full
+                name: Battery full
+                color: "#66BB6A"
+              - entity: binary_sensor.generator_running
+                name: Generator
+                color: "#9575CD"
+              - entity: binary_sensor.inverter_communication
+                name: Inverter link
+              - entity: binary_sensor.inverter_fault
+                name: Inverter fault
+                color: "#EF5350"
+              - entity: binary_sensor.bms_communication
+                name: BMS link
+
+      # ---------------------------------------------------------------- S4 Use by hour
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Use by hour · 48 h
+            heading_style: title
+          - type: statistics-graph
+            chart_type: bar
+            period: hour
+            days_to_show: 2
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.battery_energy_discharged
+                name: From battery
+                color: "#4DB6AC"
+              - entity: sensor.home_energy_consumed
+                name: Home
+                color: "#42A5F5"
+            grid_options:
+              columns: full
+
+      # ---------------------------------------------------------------- S5 Generator
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Generator · 30 days
+            heading_style: title
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |
+              {% set h = states('sensor.generator_runtime_total') | float(none) %}
+              {% if h is none %}
+              <font color="#9e9e9e">Generator data not available yet</font>
+              {% elif h < 0.05 %}
+              <font color="#9e9e9e">No generator use since this dashboard started</font>
+              {% else %}
+              <font color="#9e9e9e">{{ h | round(1) }} h of generator in total · {{ states('sensor.generator_starts_today') | int(0) }} starts today</font>
+              {% endif %}
+          - type: statistics-graph
+            chart_type: bar
+            period: day
+            days_to_show: 30
+            stat_types:
+              - max
+            entities:
+              - entity: sensor.generator_runtime_today
+                name: Hours
+                color: "#9575CD"
+              - entity: sensor.generator_starts_today
+                name: Starts
+                color: "#B39DDB"
+            grid_options:
+              columns: full
+
+      # ---------------------------------------------------------------- S6 Peak load
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Peak load · 30 days
+            heading_style: title
+          - type: heading
+            heading: Inverter limit 6 kW
+            heading_style: subtitle
+          - type: statistics-graph
+            chart_type: line
+            period: day
+            days_to_show: 30
+            stat_types:
+              - max
+            max_y_axis: 6000
+            min_y_axis: 0
+            entities:
+              - entity: sensor.home_power
+                name: Peak home
+                color: "#42A5F5"
+            grid_options:
+              columns: full
+
+      # ---------------------------------------------------------------- S7 Explore any period
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Explore any period
+            heading_style: title
+          - type: energy-date-selection
+            grid_options:
+              columns: full
+          - type: energy-usage-graph
+            grid_options:
+              columns: full
+          - type: energy-solar-graph
+            grid_options:
+              columns: full
+          - type: statistics-graph
+            energy_date_selection: true
+            period: auto
+            chart_type: line
+            stat_types:
+              - min
+              - mean
+              - max
+            entities:
+              - entity: sensor.battery_state_of_charge
+                name: Battery
+                color: "#66BB6A"
+            grid_options:
+              columns: full

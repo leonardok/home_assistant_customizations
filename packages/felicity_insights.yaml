@@ -1,0 +1,548 @@
+# Felicity insights: derived sensors for the "Now" and "Trends" views (design.md v4, section 5.1).
+# Only NEW entities. Nothing here changes an existing entity.
+#
+# Raspberry Pi 3 rules:
+#  - every derived value that changes often is a trigger template evaluated at most once a minute;
+#  - attributes are small scalars only;
+#  - history beyond one hour is read by the dashboard from long-term statistics.
+#
+# Notation used in the comments:
+#   SOC      = sensor.battery_state_of_charge
+#   gen_soc  = sensor.back_to_utility_soc   (generator starts, 25 %)
+#   cut_soc  = sensor.battery_cut_off_soc   (inverter cuts off, 5 %)
+#   cap_wh   = input_number.battery_capacity_kwh x 1000 x sensor.battery_state_of_health / 100
+#   takeover = sunrise + input_number.solar_takeover_offset_min (when the sun carries the house again)
+#
+# Forecast.Solar is configured in the UI ("Solar production forecast" service). Its sensors:
+#   sensor.solar_production_forecast_estimated_power_production_now
+#   sensor.solar_production_forecast_estimated_energy_production_remaining_today
+# When they don't exist, are unavailable or were not refreshed for 2 hours (Starlink down), the
+# "expected / spare / still possible" sensors below are unavailable, the unused-energy integration
+# stops counting and the dashboard falls back to local data only.
+
+# ---------------------------------------------------------------------------------------------
+# Helpers. Values come from YAML (initial) on every restart: change them here, not in the UI.
+# ---------------------------------------------------------------------------------------------
+input_number:
+  battery_capacity_kwh:
+    name: Battery capacity
+    icon: mdi:battery-high
+    min: 5
+    max: 40
+    step: 0.01
+    initial: 10.24
+    unit_of_measurement: kWh
+    mode: box
+  ac_load_estimate_w:
+    name: AC load per unit
+    icon: mdi:air-conditioner
+    min: 200
+    max: 1500
+    step: 50
+    initial: 600
+    unit_of_measurement: W
+    mode: box
+  ac_hours_per_night:
+    name: AC hours per night
+    icon: mdi:clock-outline
+    min: 1
+    max: 14
+    step: 0.5
+    initial: 8
+    unit_of_measurement: h
+    mode: box
+  solar_takeover_offset_min:
+    name: Solar takes over after sunrise
+    icon: mdi:weather-sunset-up
+    min: 0
+    max: 180
+    step: 5
+    initial: 80
+    unit_of_measurement: min
+    mode: box
+
+# ---------------------------------------------------------------------------------------------
+# Rolling averages, history_stats and energy integrations
+# ---------------------------------------------------------------------------------------------
+sensor:
+  # Time-weighted average of the battery discharge power (last 1 h and last 4 h)
+  - platform: statistics
+    name: Battery discharge power avg 1h
+    unique_id: felicity_battery_discharge_power_avg_1h
+    entity_id: sensor.battery_discharge_power
+    state_characteristic: average_step
+    keep_last_sample: true
+    max_age:
+      hours: 1
+    sampling_size: 300
+    precision: 0
+  - platform: statistics
+    name: Battery discharge power avg 4h
+    unique_id: felicity_battery_discharge_power_avg_4h
+    entity_id: sensor.battery_discharge_power
+    state_characteristic: average_step
+    keep_last_sample: true
+    max_age:
+      hours: 4
+    sampling_size: 1000
+    precision: 0
+
+  - platform: history_stats
+    name: Battery full time today
+    unique_id: felicity_battery_full_time_today
+    entity_id: binary_sensor.battery_full
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Generator runtime today
+    unique_id: felicity_generator_runtime_today
+    entity_id: binary_sensor.generator_running
+    state: "on"
+    type: time
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: Generator starts today
+    unique_id: felicity_generator_starts_today
+    entity_id: binary_sensor.generator_running
+    state: "on"
+    type: count
+    start: "{{ today_at() }}"
+    end: "{{ now() }}"
+
+  # Running hours of the generator (never resets), from a 0/1 sensor
+  - platform: integration
+    name: Generator runtime total
+    unique_id: felicity_generator_runtime_total
+    source: sensor.generator_running_value
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+  # Estimated solar energy lost while the battery is full (only counts with a fresh forecast)
+  - platform: integration
+    name: Solar unused energy
+    unique_id: felicity_solar_unused_energy
+    source: sensor.solar_spare_power
+    unit_prefix: k
+    unit_time: h
+    method: left
+    round: 3
+    max_sub_interval:
+      minutes: 5
+
+template:
+  # -------------------------------------------------------------------------------------------
+  # State-based templates (cheap, change rarely)
+  # -------------------------------------------------------------------------------------------
+  - binary_sensor:
+      - name: Battery full
+        unique_id: felicity_battery_full
+        icon: mdi:battery-check
+        availability: "{{ has_value('sensor.battery_state_of_charge') }}"
+        state: "{{ states('sensor.battery_state_of_charge') | float(0) >= 99 }}"
+        delay_on:
+          minutes: 5
+        delay_off:
+          minutes: 10
+      - name: Generator running
+        unique_id: felicity_generator_running
+        device_class: running
+        icon: mdi:engine
+        availability: "{{ has_value('sensor.ac_input_voltage') }}"
+        state: "{{ states('sensor.ac_input_voltage') | float(0) > 150 }}"
+        delay_on:
+          seconds: 30
+        delay_off:
+          seconds: 60
+  - sensor:
+      - name: Generator running value
+        unique_id: felicity_generator_running_value
+        icon: mdi:engine
+        availability: "{{ has_value('binary_sensor.generator_running') }}"
+        state: "{{ 1 if is_state('binary_sensor.generator_running', 'on') else 0 }}"
+
+  # -------------------------------------------------------------------------------------------
+  # Night (on battery): on in the evening when the sun no longer carries the house,
+  # off in the morning when the battery charges again. State survives restarts.
+  # -------------------------------------------------------------------------------------------
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+        id: tick
+      - trigger: template
+        value_template: >
+          {{ has_value('sensor.solar_power') and has_value('sensor.home_power')
+             and states('sensor.solar_power') | float(0) < states('sensor.home_power') | float(0) }}
+        for:
+          minutes: 20
+        id: solar_below_home
+      - trigger: numeric_state
+        entity_id: sensor.battery_charge_power
+        above: 50
+        for:
+          minutes: 10
+        id: charging
+    binary_sensor:
+      - name: Night mode
+        unique_id: felicity_night_mode
+        icon: mdi:weather-night
+        state: >
+          {% set t = now() %}
+          {% set elev = state_attr('sun.sun', 'elevation') | float(0) %}
+          {% set rising = state_attr('sun.sun', 'rising') %}
+          {% set rise = as_datetime(state_attr('sun.sun', 'next_rising')) %}
+          {% set risen_today = rise is not none and (rise | as_local).date() > t.date() %}
+          {% set trig = trigger.id if trigger is defined and trigger.id is defined else 'tick' %}
+          {% set prev = this.state if this is defined and this.state in ['on', 'off'] else none %}
+          {% set solar = states('sensor.solar_power') | float(0) %}
+          {% set home = states('sensor.home_power') | float(0) %}
+          {% set turn_on = (t.hour >= 12 and elev < 15 and rising == false)
+                           or (t.hour >= 15 and trig == 'solar_below_home') %}
+          {% set turn_off = (trig == 'charging' and risen_today and t.hour < 15)
+                            or (t.hour == 11 and elev >= 15) %}
+          {% if turn_on %}
+            {{ true }}
+          {% elif turn_off %}
+            {{ false }}
+          {% elif prev is none %}
+            {{ elev < 0 or (t.hour >= 15 and solar < home) }}
+          {% else %}
+            {{ prev == 'on' }}
+          {% endif %}
+
+  # -------------------------------------------------------------------------------------------
+  # Battery full since (timestamp). binary_sensor.battery_full has a 5 min delay_on, so the
+  # real start is 5 minutes earlier.
+  # -------------------------------------------------------------------------------------------
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.battery_full
+        to: "on"
+        id: full
+      - trigger: state
+        entity_id: binary_sensor.battery_full
+        to: "off"
+        id: not_full
+    sensor:
+      - name: Battery full since
+        unique_id: felicity_battery_full_since
+        device_class: timestamp
+        icon: mdi:battery-check
+        state: >
+          {{ (now() - timedelta(minutes=5)).isoformat() if trigger.id == 'full' else none }}
+
+  # -------------------------------------------------------------------------------------------
+  # Last known battery SOC (shown when the inverter is offline)
+  # -------------------------------------------------------------------------------------------
+  - triggers:
+      - trigger: state
+        entity_id: sensor.battery_state_of_charge
+    sensor:
+      - name: Battery SOC last known
+        unique_id: felicity_battery_soc_last_known
+        unit_of_measurement: "%"
+        icon: mdi:battery-unknown
+        state: >
+          {% set v = trigger.to_state.state if trigger.to_state is not none else none %}
+          {% if v is not none and v | is_number %}
+            {{ v | float | round(0) }}
+          {% else %}
+            {{ this.state if this.state | is_number else none }}
+          {% endif %}
+        attributes:
+          updated_at: >
+            {% set v = trigger.to_state.state if trigger.to_state is not none else none %}
+            {% if v is not none and v | is_number %}
+              {{ now().isoformat() }}
+            {% else %}
+              {{ this.attributes.get('updated_at') }}
+            {% endif %}
+
+  # -------------------------------------------------------------------------------------------
+  # Last night's average drain (W), measured from night_mode on to off. Hours with the
+  # generator running are left out. Used as the second rate of the projection and as the
+  # rate of the day-time "tonight preview".
+  # -------------------------------------------------------------------------------------------
+  - triggers:
+      - trigger: state
+        entity_id: binary_sensor.night_mode
+        from: "off"
+        to: "on"
+        id: start
+      - trigger: state
+        entity_id: binary_sensor.night_mode
+        from: "on"
+        to: "off"
+        id: end
+    variables:
+      ln_dis: "{{ states('sensor.battery_energy_discharged') | float(none) }}"
+      ln_gen: "{{ states('sensor.generator_runtime_total') | float(0) }}"
+      ln_soc: "{{ states('sensor.battery_state_of_charge') | float(none) }}"
+      ln_now: "{{ as_timestamp(now()) }}"
+    sensor:
+      - name: Last night drain
+        unique_id: felicity_last_night_drain
+        unit_of_measurement: W
+        device_class: power
+        icon: mdi:weather-night
+        state: >
+          {% set a = this.attributes %}
+          {% set prev = this.state | float(none) %}
+          {% if trigger.id == 'end' and a.get('start_time') is not none
+                and a.get('start_discharged') is not none and ln_dis is not none %}
+            {% set dur_h = (ln_now - as_timestamp(a.get('start_time'))) / 3600 %}
+            {% set eff_h = dur_h - (ln_gen - a.get('start_generator_h', ln_gen) | float(ln_gen)) %}
+            {% set kwh = ln_dis - a.get('start_discharged') | float(0) %}
+            {% if dur_h >= 3 and eff_h >= 1 and kwh > 0 %}
+              {{ (kwh * 1000 / eff_h) | round(0) }}
+            {% else %}
+              {{ prev }}
+            {% endif %}
+          {% else %}
+            {{ prev }}
+          {% endif %}
+        attributes:
+          start_time: "{{ now().isoformat() if trigger.id == 'start' else this.attributes.get('start_time') }}"
+          start_discharged: "{{ ln_dis if trigger.id == 'start' else this.attributes.get('start_discharged') }}"
+          start_generator_h: "{{ ln_gen if trigger.id == 'start' else this.attributes.get('start_generator_h') }}"
+          start_soc: "{{ ln_soc if trigger.id == 'start' else this.attributes.get('start_soc') }}"
+          end_time: "{{ now().isoformat() if trigger.id == 'end' else this.attributes.get('end_time') }}"
+          end_soc: "{{ ln_soc if trigger.id == 'end' else this.attributes.get('end_soc') }}"
+          energy_kwh: >
+            {% set s = this.attributes.get('start_discharged') %}
+            {% if trigger.id == 'end' and s is not none and ln_dis is not none %}
+              {{ (ln_dis - s | float(0)) | round(2) }}
+            {% else %}
+              {{ this.attributes.get('energy_kwh') }}
+            {% endif %}
+          duration_h: >
+            {% set s = this.attributes.get('start_time') %}
+            {% if trigger.id == 'end' and s is not none %}
+              {{ ((ln_now - as_timestamp(s)) / 3600) | round(2) }}
+            {% else %}
+              {{ this.attributes.get('duration_h') }}
+            {% endif %}
+          takeover_after_sunrise_min: >
+            {% set rise = as_timestamp(state_attr('sun.sun', 'next_rising'), none) %}
+            {% if trigger.id == 'end' and rise is not none %}
+              {# in the morning next_rising is already tomorrow: today's sunrise is ~24 h earlier #}
+              {{ ((ln_now - (rise - 86400)) / 60) | round(0) }}
+            {% else %}
+              {{ this.attributes.get('takeover_after_sunrise_min') }}
+            {% endif %}
+
+  # -------------------------------------------------------------------------------------------
+  # Once-a-minute block: projection to sunrise, generator time, energy above the generator,
+  # sunrise takeover, inverter losses and the Forecast.Solar wrappers.
+  # The maths is done once in the variables "fs" and "p" (dicts) and read by the entities below.
+  # -------------------------------------------------------------------------------------------
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: homeassistant
+        event: start
+    variables:
+      fs: >
+        {# Forecast.Solar: usable only when the sensor exists, has a value and was refreshed < 2 h ago #}
+        {% set now_e = 'sensor.solar_production_forecast_estimated_power_production_now' %}
+        {% set rem_e = 'sensor.solar_production_forecast_estimated_energy_production_remaining_today' %}
+        {% set ns = namespace(fresh=false) %}
+        {% if has_value(now_e) %}
+          {% set st = states[now_e] %}
+          {% set seen = st.last_reported if st.last_reported is defined and st.last_reported is not none else st.last_updated %}
+          {% set ns.fresh = (now() - seen).total_seconds() < 7200 %}
+        {% endif %}
+        {{ {'fresh': ns.fresh,
+            'now_w': states(now_e) | float(none) if ns.fresh else none,
+            'remaining_kwh': states(rem_e) | float(none) if ns.fresh and has_value(rem_e) else none} }}
+      p: >
+        {# ---------- inputs ---------- #}
+        {% set now_ts = as_timestamp(now()) %}
+        {% set soc = states('sensor.battery_state_of_charge') | float(none) %}
+        {% set gen = states('sensor.back_to_utility_soc') | float(none) %}
+        {% set cut = states('sensor.battery_cut_off_soc') | float(none) %}
+        {% set cap = states('input_number.battery_capacity_kwh') | float(0) * 1000
+                     * states('sensor.battery_state_of_health') | float(100) / 100 %}
+        {% set ac_w = states('input_number.ac_load_estimate_w') | float(600) %}
+        {% set ac_h = states('input_number.ac_hours_per_night') | float(8) %}
+        {% set off_s = states('input_number.solar_takeover_offset_min') | float(80) * 60 %}
+        {% set rise = as_timestamp(state_attr('sun.sun', 'next_rising'), none) %}
+        {% set sset = as_timestamp(state_attr('sun.sun', 'next_setting'), none) %}
+        {% set night = is_state('binary_sensor.night_mode', 'on') %}
+        {% set full = is_state('binary_sensor.battery_full', 'on') %}
+        {% set rate_a = states('sensor.battery_discharge_power_avg_1h') | float(none) %}
+        {% set lnd = states('sensor.last_night_drain') | float(none) %}
+        {% set rate_b = lnd if lnd is not none else states('sensor.battery_discharge_power_avg_4h') | float(none) %}
+        {% set rates = [rate_a, rate_b] | reject('none') | list %}
+        {% set worst = ([50] + rates) | max if rates else none %}
+        {% set best = [50, rates | min] | max if rates else none %}
+        {# ---------- takeover: between sunrise and sunrise+offset, next_rising is already tomorrow ---------- #}
+        {% if rise is not none %}
+          {% set take = rise - 86400 + off_s if (rise - 86400 + off_s) > now_ts else rise + off_s %}
+          {# projected times are shown rounded to 5 min #}
+          {% set take = (take / 300) | round(0) * 300 %}
+        {% else %}
+          {% set take = none %}
+        {% endif %}
+        {% set ok = soc is not none and gen is not none and cut is not none and cap > 0 and take is not none %}
+        {# ---------- piecewise simulation: base rate, plus extra W from ac_start on ---------- #}
+        {% macro sim(t0, s0, t1, base, extra, ac_start) -%}
+          {%- set ns = namespace(t=t0, s=s0, g=none, c=none) -%}
+          {%- for seg in [[t0, [ac_start, t1] | min, base], [[ac_start, t0] | max, t1, base + extra]] -%}
+            {%- set a = [seg[0], ns.t] | max -%}{%- set b = seg[1] -%}{%- set r = seg[2] -%}
+            {%- if b > a and r > 0 -%}
+              {%- set drop = r * (b - a) / 3600 / cap * 100 -%}
+              {%- if ns.g is none and ns.s <= gen -%}{%- set ns.g = a -%}
+              {%- elif ns.g is none and ns.s - drop <= gen -%}{%- set ns.g = a + (ns.s - gen) / 100 * cap / r * 3600 -%}{%- endif -%}
+              {%- if ns.c is none and ns.s <= cut -%}{%- set ns.c = a -%}
+              {%- elif ns.c is none and ns.s - drop <= cut -%}{%- set ns.c = a + (ns.s - cut) / 100 * cap / r * 3600 -%}{%- endif -%}
+              {%- set ns.s = ns.s - drop -%}{%- set ns.t = b -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{- ns.g if ns.g is not none else 'none' }};{{ ns.s }};{{ ns.c if ns.c is not none else 'none' -}}
+        {%- endmacro %}
+        {% macro floor5(v) -%}{{ ([[v | float, 0] | max, 100] | min / 5) | round(0, 'floor') * 5 }}{%- endmacro %}
+        {% macro t5(x) -%}{{ 'none' if x == 'none' else ((x | float) / 300) | round(0) * 300 }}{%- endmacro %}
+        {% set out = namespace(d={'ok': ok, 'mode': 'night' if night else 'day', 'takeover': take,
+                                  'rate_low_w': best, 'rate_high_w': worst}) %}
+        {% if ok and night and worst is not none %}
+          {% set ac_start = take - ac_h * 3600 %}
+          {% set w = sim(now_ts, soc, take, worst, 0, take).split(';') %}
+          {% set b = sim(now_ts, soc, take, best, 0, take).split(';') %}
+          {% set a1 = sim(now_ts, soc, take, worst, ac_w, ac_start).split(';') %}
+          {% set a2 = sim(now_ts, soc, take, worst, 2 * ac_w, ac_start).split(';') %}
+          {% set out.d = dict(out.d,
+               state=floor5(w[1]) | int, best=floor5(b[1]) | int,
+               hours_left=[(take - now_ts) / 3600, 0] | max,
+               generator_at=t5(w[0]) | float(none), cutoff_at=t5(w[2]) | float(none),
+               ac1_soc=floor5(a1[1]) | int, ac1_generator_at=t5(a1[0]) | float(none),
+               ac2_soc=floor5(a2[1]) | int, ac2_generator_at=t5(a2[0]) | float(none),
+               acs_in_load=rate_a is not none and rate_a >= ac_w * 0.8 + 150) %}
+        {% elif ok and lnd is not none and sset is not none %}
+          {% set evening = sset - 1800 %}
+          {% set late = now().hour >= 14 and not full %}
+          {% set rem = fs.remaining_kwh %}
+          {% set start = ([soc + (rem * 1000 / cap * 100 if rem is not none else 0), 100] | min) if late else 100 %}
+          {% set t0 = [evening, now_ts] | max %}
+          {% set ac_start = take - ac_h * 3600 %}
+          {% set pv = sim(t0, start, take, lnd, 0, take).split(';') %}
+          {% set a1 = sim(t0, start, take, lnd, ac_w, ac_start).split(';') %}
+          {% set a2 = sim(t0, start, take, lnd, 2 * ac_w, ac_start).split(';') %}
+          {% set out.d = dict(out.d,
+               preview=floor5(pv[1]) | int, preview_start_soc=start | round(0),
+               preview_from='now' if late and start < 100 else 'full', evening_start=evening,
+               preview_generator_at=t5(pv[0]) | float(none),
+               ac1_preview_soc=floor5(a1[1]) | int, ac1_preview_generator_at=t5(a1[0]) | float(none),
+               ac2_preview_soc=floor5(a2[1]) | int, ac2_preview_generator_at=t5(a2[0]) | float(none)) %}
+        {% endif %}
+        {{ out.d }}
+    sensor:
+      - name: Solar takeover time
+        unique_id: felicity_solar_takeover_time
+        device_class: timestamp
+        icon: mdi:weather-sunset-up
+        availability: "{{ p.takeover is not none }}"
+        state: "{{ (p.takeover | float(0)) | timestamp_local }}"
+
+      - name: Battery energy to generator
+        unique_id: felicity_battery_energy_to_generator
+        unit_of_measurement: kWh
+        device_class: energy_storage
+        state_class: measurement
+        icon: mdi:battery-clock
+        availability: >
+          {{ has_value('sensor.battery_state_of_charge') and has_value('sensor.back_to_utility_soc') }}
+        state: >
+          {% set cap = states('input_number.battery_capacity_kwh') | float(0)
+                       * states('sensor.battery_state_of_health') | float(100) / 100 %}
+          {% set d = states('sensor.battery_state_of_charge') | float(0) - states('sensor.back_to_utility_soc') | float(0) %}
+          {{ ([d, 0] | max / 100 * cap) | round(1) }}
+
+      - name: Battery SOC projected sunrise
+        unique_id: felicity_battery_soc_projected_sunrise
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:weather-sunset-up
+        availability: "{{ p.ok }}"
+        state: "{{ p.get('state') }}"
+        attributes:
+          mode: "{{ p.mode }}"
+          best: "{{ p.get('best') }}"
+          rate_low_w: "{{ p.rate_low_w | round(0) if p.rate_low_w is not none else none }}"
+          rate_high_w: "{{ p.rate_high_w | round(0) if p.rate_high_w is not none else none }}"
+          hours_left: "{{ p.hours_left | round(2) if p.get('hours_left') is not none else none }}"
+          takeover: "{{ p.takeover | timestamp_local if p.takeover is not none else none }}"
+          generator_at: "{{ p.generator_at | timestamp_local if p.get('generator_at') is not none else none }}"
+          cutoff_at: "{{ p.cutoff_at | timestamp_local if p.get('cutoff_at') is not none else none }}"
+          acs_in_load: "{{ p.get('acs_in_load', false) }}"
+          ac1_soc: "{{ p.get('ac1_soc') }}"
+          ac1_generator_at: "{{ p.ac1_generator_at | timestamp_local if p.get('ac1_generator_at') is not none else none }}"
+          ac2_soc: "{{ p.get('ac2_soc') }}"
+          ac2_generator_at: "{{ p.ac2_generator_at | timestamp_local if p.get('ac2_generator_at') is not none else none }}"
+          preview: "{{ p.get('preview') }}"
+          preview_start_soc: "{{ p.get('preview_start_soc') }}"
+          preview_from: "{{ p.get('preview_from') }}"
+          evening_start: "{{ p.evening_start | timestamp_local if p.get('evening_start') is not none else none }}"
+          preview_generator_at: "{{ p.preview_generator_at | timestamp_local if p.get('preview_generator_at') is not none else none }}"
+          ac1_preview_soc: "{{ p.get('ac1_preview_soc') }}"
+          ac1_preview_generator_at: "{{ p.ac1_preview_generator_at | timestamp_local if p.get('ac1_preview_generator_at') is not none else none }}"
+          ac2_preview_soc: "{{ p.get('ac2_preview_soc') }}"
+          ac2_preview_generator_at: "{{ p.ac2_preview_generator_at | timestamp_local if p.get('ac2_preview_generator_at') is not none else none }}"
+
+      - name: Battery generator at
+        unique_id: felicity_battery_generator_at
+        device_class: timestamp
+        icon: mdi:engine
+        availability: "{{ p.ok and p.mode == 'night' and p.get('generator_at') is not none }}"
+        state: "{{ (p.get('generator_at') | float(0)) | timestamp_local }}"
+
+      - name: Inverter losses energy
+        unique_id: felicity_inverter_losses_energy
+        unit_of_measurement: kWh
+        device_class: energy
+        state_class: total
+        icon: mdi:fire
+        availability: >
+          {{ has_value('sensor.solar_energy_produced') and has_value('sensor.home_energy_consumed')
+             and has_value('sensor.battery_energy_charged') and has_value('sensor.battery_energy_discharged') }}
+        state: >
+          {{ (states('sensor.solar_energy_produced') | float(0) - states('sensor.home_energy_consumed') | float(0)
+              - states('sensor.battery_energy_charged') | float(0) + states('sensor.battery_energy_discharged') | float(0))
+             | round(2) }}
+
+      # Mirror of Forecast.Solar "power production now" with state_class, so it gets 5-min
+      # long-term statistics: this is the past part of the "Expected solar" line on the Now view.
+      - name: Solar expected power
+        unique_id: felicity_solar_expected_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:solar-power-variant-outline
+        availability: "{{ fs.now_w is not none }}"
+        state: "{{ fs.now_w | float(0) | round(0) }}"
+
+      - name: Solar spare power
+        unique_id: felicity_solar_spare_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        icon: mdi:solar-power-variant-outline
+        availability: "{{ fs.now_w is not none and has_value('sensor.solar_power') and has_value('binary_sensor.battery_full') }}"
+        state: >
+          {% if is_state('binary_sensor.battery_full', 'on') %}
+            {{ [fs.now_w | float(0) - states('sensor.solar_power') | float(0), 0] | max | round(0) }}
+          {% else %}
+            0
+          {% endif %}
+
+      - name: Solar forecast remaining today
+        unique_id: felicity_solar_forecast_remaining_today
+        unit_of_measurement: kWh
+        device_class: energy
+        icon: mdi:weather-sunny
+        availability: "{{ fs.remaining_kwh is not none }}"
+        state: "{{ fs.remaining_kwh | float(0) | round(1) }}"
