@@ -96,7 +96,7 @@ template:
           inverter_code: "{{ states('sensor.inverter_fault_code') }}"
           bms_code: "{{ states('sensor.bms_fault_code') }}"
           battery_system_code: "{{ states('sensor.battery_system_fault_code') }}"
-  # Tradução do código de falha do inversor (tabela do manual IVEM 6KVA, 358-010358-03).
+  # Tradução do código de falha do inversor (tabela de códigos de falha do manual do IVEM6048-II, pág. 42-44).
   # Suposição: o valor do registrador 0x1103 é o mesmo código mostrado no LCD.
   - sensor:
       - name: Inverter fault description
@@ -117,8 +117,8 @@ template:
             24: 'Inverter current sensor failed', 25: 'Output current sensor failed',
             26: 'Sharing current sensor failed', 27: 'AC input and output wires swapped',
             28: 'Single unit in parallel mode', 29: 'DC/DC soft start failed',
-            30: 'Convert H circuit over temperature', 31: 'LLC transformer over temperature',
-            32: 'LLC circuit over current', 33: 'Bus over voltage', 35: 'Bus over voltage',
+            31: 'Convert H circuit over temperature', 32: 'LLC transformer over temperature',
+            33: 'LLC circuit over current', 34: 'CCCC over current (hardware)', 35: 'Bus over voltage',
             40: 'CAN data loss', 41: 'Host data loss', 42: 'Synchronization data loss',
             43: 'Current fed back into the inverter', 44: 'Firmware versions differ (parallel)'
           } %}
