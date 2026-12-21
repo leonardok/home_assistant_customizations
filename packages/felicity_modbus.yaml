@@ -279,18 +279,8 @@ modbus:
         device_class: frequency
         state_class: measurement
         scan_interval: 60
-      # SONDA TEMPORARIA: 4502/4509 lidos sozinhos dao erro Modbus.
-      # Le 4500-4512 em bloco unico (como o fsolar_esphome) para ver se o firmware aceita.
-      # Ordem: 4500 eq_stage, 4501, 4502 ac_in_a, 4503 ac_out_a, 4504 bat_a, 4505 pv_a,
-      #        4506, 4507, 4508, 4509 ac_in_w, 4510 ac_out_w, 4511 bat_w, 4512 pv_w
-      - name: Felicity probe 4500 block
-        unique_id: felicity_probe_4500
-        address: 0x1194
-        input_type: holding
-        data_type: custom
-        count: 13
-        structure: ">13h"
-        scan_interval: 60
+      # AC input current/power: 4502/4509 do not exist on this firmware (Modbus exception 2).
+      # Candidates 4376/4378/4380/4381 - confirm with the generator running (tools/modbus_scan.py).
 
       - name: Inverter load percentage
         unique_id: felicity_load_pct
