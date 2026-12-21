@@ -8,6 +8,7 @@
              Progress is saved to discover_<ts>.json; --resume continues it.
   snapshot   Re-read all registers from a discover map and save their values.
   diff       Show registers whose value differs between two files.
+  show       Compact dump of a map or snapshot (runs as v*n, ASCII when printable).
 
 Files go to /config/felicity_scans (not tracked by git).
 
@@ -242,6 +243,50 @@ def cmd_diff(args):
               + ", ".join(f"0x{x:04X}" for x in only[:20]) + (" ..." if len(only) > 20 else ""))
 
 
+def fmt_run(v, n):
+    t = str(v - 65536) if v >= 32768 and v > 65000 else str(v)
+    return f"{t}*{n}" if n > 1 else t
+
+
+def ascii_of(values):
+    raw = b"".join(bytes(((v >> 8) & 0xFF, v & 0xFF)) for v in values)
+    printable = sum(32 <= c < 127 for c in raw)
+    if printable < max(4, len(raw) // 2):
+        return ""
+    return "".join(chr(c) if 32 <= c < 127 else "." for c in raw)
+
+
+def cmd_show(args):
+    """Compact dump: N values per line, runs of the same value as v*count,
+    ASCII next to the line when most bytes are printable."""
+    data = load(args.file)
+    wanted = None
+    if args.ranges:
+        wanted = set()
+        for r in args.ranges:
+            a, _, b = r.partition("-")
+            wanted.update(range(int(a, 0), int(b or a, 0) + 1))
+    addrs = sorted(a for a in data if wanted is None or a in wanted)
+    for a, b in regions(addrs):
+        vals = [data[x] for x in range(a, b + 1)]
+        print(f"# {a}-{b} (0x{a:04X}-0x{b:04X}) {len(vals)} regs, {len(set(vals))} distinct")
+        if args.summary and len(vals) > args.summary:
+            common = sorted({v: vals.count(v) for v in set(vals)}.items(), key=lambda kv: -kv[1])[:8]
+            print("  most common: " + ", ".join(f"{v}x{n}" for v, n in common))
+            continue
+        for start in range(0, len(vals), args.width):
+            chunk = vals[start:start + args.width]
+            parts, j = [], 0
+            while j < len(chunk):
+                k = j
+                while k < len(chunk) and chunk[k] == chunk[j]:
+                    k += 1
+                parts.append(fmt_run(chunk[j], k - j))
+                j = k
+            text = ascii_of(chunk)
+            print(f"{a + start:5d} " + " ".join(parts) + (f"  |{text}|" if text else ""))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", default=DEFAULT_PORT)
@@ -258,6 +303,12 @@ def main():
     s.add_argument("map")
     s.add_argument("--label", default="")
     s.add_argument("--block", type=int, default=32, help="registers per read (1 = one by one)")
+    sh = sub.add_parser("show")
+    sh.add_argument("file")
+    sh.add_argument("ranges", nargs="*", help="FIRST-LAST to limit the dump (decimal or 0x)")
+    sh.add_argument("--width", type=int, default=10)
+    sh.add_argument("--summary", type=int, default=0, metavar="N",
+                    help="for regions longer than N, print only the most common values")
     df = sub.add_parser("diff")
     df.add_argument("a")
     df.add_argument("b")
@@ -265,6 +316,8 @@ def main():
 
     if args.cmd == "diff":
         return cmd_diff(args)
+    if args.cmd == "show":
+        return cmd_show(args)
     fd = open_port(args.port)
     try:
         cmd_discover(args, fd) if args.cmd == "discover" else cmd_snapshot(args, fd)
