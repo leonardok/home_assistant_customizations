@@ -56,3 +56,42 @@ template:
         icon: mdi:solar-power
         availability: "{{ has_value('sensor.solar_energy_produced') }}"
         state: "{{ (states('sensor.solar_energy_produced')|float(0) * 1000 / 51.2) | round(2) }}"
+  # Bits do registrador 0x1130 (BMS flags)
+  - binary_sensor:
+      - name: BMS communication
+        unique_id: felicity_bms_comm
+        device_class: connectivity
+        availability: "{{ has_value('sensor.bms_flags') }}"
+        state: "{{ states('sensor.bms_flags')|int(0) | bitwise_and(1) > 0 }}"
+      - name: BMS version mismatch
+        unique_id: felicity_bms_version_mismatch
+        device_class: problem
+        availability: "{{ has_value('sensor.bms_flags') }}"
+        state: "{{ states('sensor.bms_flags')|int(0) | bitwise_and(2) > 0 }}"
+      - name: BMS forced charge
+        unique_id: felicity_bms_forced_charge
+        icon: mdi:battery-alert
+        availability: "{{ has_value('sensor.bms_flags') }}"
+        state: "{{ states('sensor.bms_flags')|int(0) | bitwise_and(4) > 0 }}"
+      - name: BMS charge stopped
+        unique_id: felicity_bms_charge_stopped
+        device_class: problem
+        availability: "{{ has_value('sensor.bms_flags') }}"
+        state: "{{ states('sensor.bms_flags')|int(0) | bitwise_and(8) > 0 }}"
+      - name: BMS discharge stopped
+        unique_id: felicity_bms_discharge_stopped
+        device_class: problem
+        availability: "{{ has_value('sensor.bms_flags') }}"
+        state: "{{ states('sensor.bms_flags')|int(0) | bitwise_and(16) > 0 }}"
+      - name: Inverter fault
+        unique_id: felicity_inverter_fault
+        device_class: problem
+        availability: "{{ has_value('sensor.inverter_fault_code') }}"
+        state: >
+          {{ states('sensor.inverter_fault_code')|int(0) != 0
+             or states('sensor.bms_fault_code')|int(0) != 0
+             or states('sensor.battery_system_fault_code')|int(0) != 0 }}
+        attributes:
+          inverter_code: "{{ states('sensor.inverter_fault_code') }}"
+          bms_code: "{{ states('sensor.bms_fault_code') }}"
+          battery_system_code: "{{ states('sensor.battery_system_fault_code') }}"

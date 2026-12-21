@@ -258,6 +258,37 @@ views:
       - type: grid
         cards:
           - type: heading
+            heading: Health
+          - type: entities
+            entities:
+              - binary_sensor.inverter_fault
+              - binary_sensor.bms_communication
+              - binary_sensor.bms_charge_stopped
+              - binary_sensor.bms_discharge_stopped
+              - binary_sensor.bms_forced_charge
+              - binary_sensor.bms_version_mismatch
+              - sensor.battery_state_of_health
+              - sensor.inverter_load_percentage
+          - type: heading
+            heading: Temperatures
+          - type: entities
+            entities:
+              - sensor.inverter_temperature
+              - sensor.transformer_temperature
+              - sensor.solar_charger_temperature
+              - sensor.battery_temperature
+          - type: heading
+            heading: Generator (AC input)
+          - type: entities
+            entities:
+              - sensor.ac_input_power
+              - sensor.ac_input_voltage
+              - sensor.ac_input_current
+              - sensor.ac_input_frequency
+              - sensor.ac_input_energy
+      - type: grid
+        cards:
+          - type: heading
             heading: Details
           - type: entities
             entities:
@@ -269,6 +300,12 @@ views:
               - sensor.solar_current
               - sensor.inverter_output_current
               - sensor.home_apparent_power
+              - sensor.bms_max_charge_current
+              - sensor.bms_max_discharge_current
+              - sensor.inverter_fault_code
+              - sensor.bms_fault_code
+              - sensor.battery_system_fault_code
+              - sensor.bms_flags
   - title: History
     path: history
     icon: mdi:calendar

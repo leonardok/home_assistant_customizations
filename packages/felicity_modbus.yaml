@@ -247,3 +247,152 @@ modbus:
         device_class: apparent_power
         state_class: measurement
         scan_interval: 15
+
+      # --- Etapa 2: telemetria extra (mapa IVEM6048-II, fsolar_esphome) ---
+      - name: Inverter fault code
+        unique_id: felicity_fault_code
+        address: 0x1103
+        input_type: holding
+        data_type: uint16
+        scan_interval: 30
+
+      # Entrada AC (gerador)
+      - name: AC input voltage
+        unique_id: felicity_ac_in_v
+        address: 0x1117
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        scan_interval: 30
+      - name: AC input frequency
+        unique_id: felicity_ac_in_hz
+        address: 0x1119
+        input_type: holding
+        data_type: uint16
+        scale: 0.01
+        precision: 2
+        unit_of_measurement: Hz
+        device_class: frequency
+        state_class: measurement
+        scan_interval: 60
+      - name: AC input current
+        unique_id: felicity_ac_in_a
+        address: 0x1196
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: A
+        device_class: current
+        state_class: measurement
+        scan_interval: 30
+      - name: AC input power
+        unique_id: felicity_ac_in_w
+        address: 0x119D
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        scan_interval: 15
+
+      - name: Inverter load percentage
+        unique_id: felicity_load_pct
+        address: 0x1120
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: "%"
+        state_class: measurement
+        scan_interval: 30
+
+      # Temperaturas
+      - name: Transformer temperature
+        unique_id: felicity_temp_transformer
+        address: 0x1121
+        input_type: holding
+        data_type: int16
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 60
+      - name: Inverter temperature
+        unique_id: felicity_temp_inverter
+        address: 0x1122
+        input_type: holding
+        data_type: int16
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 60
+      - name: Battery temperature
+        unique_id: felicity_temp_battery
+        address: 0x1123
+        input_type: holding
+        data_type: int16
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 60
+      - name: Solar charger temperature
+        unique_id: felicity_temp_scc
+        address: 0x112B
+        input_type: holding
+        data_type: int16
+        unit_of_measurement: °C
+        device_class: temperature
+        state_class: measurement
+        scan_interval: 60
+
+      # BMS visto pelo inversor (bloco 0x1130)
+      - name: BMS flags
+        unique_id: felicity_bms_flags
+        address: 0x1130
+        input_type: holding
+        data_type: uint16
+        scan_interval: 30
+      - name: BMS max charge current
+        unique_id: felicity_bms_max_chg_a
+        address: 0x1136
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: A
+        device_class: current
+        scan_interval: 300
+      - name: BMS max discharge current
+        unique_id: felicity_bms_max_dis_a
+        address: 0x1137
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: A
+        device_class: current
+        scan_interval: 300
+      - name: BMS fault code
+        unique_id: felicity_bms_fault_code
+        address: 0x1138
+        input_type: holding
+        data_type: uint16
+        scan_interval: 60
+      - name: Battery system fault code
+        unique_id: felicity_batsys_fault_code
+        address: 0x1204
+        input_type: holding
+        data_type: uint16
+        scan_interval: 60
+      - name: Battery state of health
+        unique_id: felicity_bat_soh
+        address: 0x1211
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: "%"
+        state_class: measurement
+        scan_interval: 600
