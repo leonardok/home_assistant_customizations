@@ -32,11 +32,3 @@ sensor:
     unit_time: h
     method: left
     round: 3
-  - platform: integration
-    source: sensor.ac_input_power
-    name: AC input energy
-    unique_id: felicity_ac_in_energy
-    unit_prefix: k
-    unit_time: h
-    method: left
-    round: 3

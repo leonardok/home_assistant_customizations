@@ -281,11 +281,8 @@ views:
             heading: Generator (AC input)
           - type: entities
             entities:
-              - sensor.ac_input_power
               - sensor.ac_input_voltage
-              - sensor.ac_input_current
               - sensor.ac_input_frequency
-              - sensor.ac_input_energy
       - type: grid
         cards:
           - type: heading

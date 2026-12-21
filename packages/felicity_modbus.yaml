@@ -279,26 +279,18 @@ modbus:
         device_class: frequency
         state_class: measurement
         scan_interval: 60
-      - name: AC input current
-        unique_id: felicity_ac_in_a
-        address: 0x1196
+      # SONDA TEMPORARIA: 4502/4509 lidos sozinhos dao erro Modbus.
+      # Le 4500-4512 em bloco unico (como o fsolar_esphome) para ver se o firmware aceita.
+      # Ordem: 4500 eq_stage, 4501, 4502 ac_in_a, 4503 ac_out_a, 4504 bat_a, 4505 pv_a,
+      #        4506, 4507, 4508, 4509 ac_in_w, 4510 ac_out_w, 4511 bat_w, 4512 pv_w
+      - name: Felicity probe 4500 block
+        unique_id: felicity_probe_4500
+        address: 0x1194
         input_type: holding
-        data_type: uint16
-        scale: 0.1
-        precision: 1
-        unit_of_measurement: A
-        device_class: current
-        state_class: measurement
-        scan_interval: 30
-      - name: AC input power
-        unique_id: felicity_ac_in_w
-        address: 0x119D
-        input_type: holding
-        data_type: uint16
-        unit_of_measurement: W
-        device_class: power
-        state_class: measurement
-        scan_interval: 15
+        data_type: custom
+        count: 13
+        structure: ">13h"
+        scan_interval: 60
 
       - name: Inverter load percentage
         unique_id: felicity_load_pct
