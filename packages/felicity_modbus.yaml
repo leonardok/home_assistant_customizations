@@ -135,7 +135,7 @@ modbus:
         state_class: measurement
         scan_interval: 15
 
-      - name: Battery state of charge (inverter)
+      - name: Battery state of charge
         unique_id: felicity_bat_soc
         address: 0x110B
         input_type: holding
