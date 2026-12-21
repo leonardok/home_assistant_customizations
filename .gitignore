@@ -10,6 +10,7 @@
 !/dashboards/
 !/www/
 !/tools/
+!/docs/
 /www/*
 !/www/beach-flow-card.js
 *.bak*
