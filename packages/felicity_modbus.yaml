@@ -1,0 +1,247 @@
+# Felicity IVEM6048-II via RS232 (FTDI) - Modbus RTU 9600 8N1, slave 1, holding registers (FC3)
+modbus:
+  - name: felicity
+    type: serial
+    port: /dev/serial/by-id/usb-FTDI_FT232R_USB_UART_A51F755Z-if00-port0
+    baudrate: 9600
+    bytesize: 8
+    method: rtu
+    parity: N
+    stopbits: 1
+    timeout: 3
+    sensors:
+      - name: Inverter output priority code
+        unique_id: felicity_set_output_priority
+        address: 0x212A
+        input_type: holding
+        data_type: uint16
+        scan_interval: 60
+      - name: Inverter charge priority code
+        unique_id: felicity_set_charge_priority
+        address: 0x212C
+        input_type: holding
+        data_type: uint16
+        scan_interval: 60
+      - name: Inverter max charge current reading
+        unique_id: felicity_set_max_charge_a
+        address: 0x212E
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: A
+        scan_interval: 60
+      - name: Inverter max AC charge current reading
+        unique_id: felicity_set_max_ac_charge_a
+        address: 0x2130
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: A
+        scan_interval: 60
+      - name: Battery cut-off voltage
+        unique_id: felicity_set_cutoff_v
+        address: 0x211F
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: V
+        scan_interval: 300
+      - name: Battery bulk voltage
+        unique_id: felicity_set_bulk_v
+        address: 0x2122
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: V
+        scan_interval: 300
+      - name: Battery float voltage
+        unique_id: felicity_set_float_v
+        address: 0x2123
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: V
+        scan_interval: 300
+      - name: Solar voltage
+        unique_id: felicity_pv_v
+        address: 0x1126
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        scan_interval: 30
+      - name: Solar current
+        unique_id: felicity_pv_a
+        address: 0x1129
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: A
+        device_class: current
+        state_class: measurement
+        scan_interval: 15
+      - name: Solar power
+        unique_id: felicity_pv_w
+        address: 0x112A
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        scan_interval: 15
+      - name: Inverter operating mode
+        unique_id: felicity_modo
+        address: 0x1101
+        input_type: holding
+        data_type: uint16
+        scan_interval: 30
+
+      - name: Battery voltage
+        unique_id: felicity_bat_v
+        address: 0x1108
+        input_type: holding
+        data_type: uint16
+        scale: 0.01
+        precision: 2
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        scan_interval: 15
+
+      - name: Battery current
+        unique_id: felicity_bat_a
+        address: 0x1109
+        input_type: holding
+        data_type: int16
+        unit_of_measurement: A
+        device_class: current
+        state_class: measurement
+        scan_interval: 15
+
+      - name: Battery power
+        unique_id: felicity_bat_w
+        address: 0x110A
+        input_type: holding
+        data_type: int16
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        scan_interval: 15
+
+      - name: Battery state of charge
+        unique_id: felicity_bat_soc
+        address: 0x110B
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: "%"
+        device_class: battery
+        state_class: measurement
+        scan_interval: 30
+
+      # Bloco 0x1200 = dados do BMS da bateria (limites conferidos com o app Felicity)
+      - name: Battery voltage (BMS)
+        unique_id: felicity_bms_v
+        address: 0x120D
+        input_type: holding
+        data_type: uint16
+        scale: 0.01
+        precision: 2
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        scan_interval: 30
+
+      - name: Battery current (BMS)
+        unique_id: felicity_bms_a
+        address: 0x120C
+        input_type: holding
+        data_type: int16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: A
+        device_class: current
+        state_class: measurement
+        scan_interval: 30
+
+      - name: Battery max charge voltage
+        unique_id: felicity_bms_chg_v_lim
+        address: 0x1200
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: V
+        device_class: voltage
+        scan_interval: 600
+
+      - name: Battery min discharge voltage
+        unique_id: felicity_bms_dis_v_lim
+        address: 0x1201
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: V
+        device_class: voltage
+        scan_interval: 600
+
+      - name: Inverter output voltage
+        unique_id: felicity_out_v
+        address: 0x110C
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        scan_interval: 30
+
+      - name: Inverter output current
+        unique_id: felicity_out_a
+        address: 0x110D
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: A
+        device_class: current
+        state_class: measurement
+        scan_interval: 15
+
+      - name: Inverter output frequency
+        unique_id: felicity_out_hz
+        address: 0x110E
+        input_type: holding
+        data_type: uint16
+        scale: 0.01
+        precision: 2
+        unit_of_measurement: Hz
+        device_class: frequency
+        state_class: measurement
+        scan_interval: 60
+
+      - name: Home power
+        unique_id: felicity_load_w
+        address: 0x110F
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        scan_interval: 15
+
+      - name: Home apparent power
+        unique_id: felicity_load_va
+        address: 0x1110
+        input_type: holding
+        data_type: uint16
+        unit_of_measurement: VA
+        device_class: apparent_power
+        state_class: measurement
+        scan_interval: 15

@@ -1,0 +1,15 @@
+# Ignora tudo por padrao; so entra o que esta liberado abaixo
+/*
+!/.gitignore
+!/README.md
+!/configuration.yaml
+!/automations.yaml
+!/scripts.yaml
+!/scenes.yaml
+!/packages/
+!/dashboards/
+!/www/
+/www/*
+!/www/beach-flow-card.js
+*.bak*
+secrets.yaml

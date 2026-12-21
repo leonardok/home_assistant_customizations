@@ -1,0 +1,313 @@
+title: Beach house energy
+views:
+  - title: Energy
+    path: energy
+    icon: mdi:solar-power-variant
+    type: sections
+    max_columns: 3
+    badges:
+      - type: entity
+        entity: binary_sensor.solar_surplus
+        name: Solar surplus
+      - type: entity
+        entity: sensor.inverter_mode
+        name: Mode
+      - type: entity
+        entity: sensor.felicity_saida_tensao
+        name: Output
+      - type: entity
+        entity: sensor.felicity_saida_frequencia
+        name: Frequency
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Now
+          - type: tile
+            entity: sensor.solar_potencia
+            name: Solar
+            icon: mdi:solar-power
+            color: orange
+          - type: tile
+            entity: sensor.felicity_carga_potencia_ativa
+            name: Home
+            icon: mdi:home-lightning-bolt
+            color: blue
+          - type: tile
+            entity: sensor.felicity_bateria_potencia
+            name: Battery (+ charging)
+            icon: mdi:battery-charging
+            color: teal
+          - type: tile
+            entity: sensor.felicity_bateria_soc
+            name: Battery level
+            color: green
+          - type: tile
+            entity: sensor.felicity_bateria_tensao
+            name: Battery voltage
+            icon: mdi:flash-triangle
+            color: teal
+          - type: tile
+            entity: sensor.battery_time_remaining
+            name: Battery time left
+            color: teal
+          - type: custom:beach-flow-card
+            solar: sensor.solar_potencia
+            battery: sensor.felicity_bateria_potencia
+            battery_soc: sensor.felicity_bateria_soc
+            home: sensor.felicity_carga_potencia_ativa
+            grid_options:
+              columns: 12
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Today
+          - type: custom:apexcharts-card
+            graph_span: 24h
+            span:
+              start: day
+            header:
+              show: true
+              title: Bateria, consumo e solar
+              show_states: true
+              colorize_states: true
+            now:
+              show: true
+              label: Agora
+            apex_config:
+              chart:
+                height: 348
+              responsive:
+                - breakpoint: 700
+                  options:
+                    chart:
+                      height: 300
+              grid:
+                padding:
+                  left: 16
+                  right: 16
+              tooltip:
+                shared: true
+                intersect: false
+              legend:
+                show: false
+              xaxis:
+                labels:
+                  format: HH:mm
+            yaxis:
+              - id: bateria
+                min: 0
+                max: 100
+                decimals: 0
+                apex_config:
+                  title:
+                    text: Bateria (%)
+                    offsetX: 12
+                  labels:
+                    show: false
+              - id: consumo
+                opposite: true
+                decimals: 0
+                apex_config:
+                  title:
+                    text: Potência (W)
+                  labels:
+                    show: false
+            series:
+              - entity: sensor.felicity_bateria_soc
+                name: Bateria
+                yaxis_id: bateria
+                type: area
+                color: "#4caf50"
+                opacity: 0.15
+                stroke_width: 1.2
+                unit: "%"
+                extend_to: now
+                group_by:
+                  func: last
+                  duration: 5min
+                  fill: last
+              - entity: sensor.felicity_carga_potencia_ativa
+                name: Consumo
+                yaxis_id: consumo
+                type: area
+                color: "#42a5f5"
+                stroke_width: 1
+                opacity: 0.3
+                unit: W
+                extend_to: now
+                group_by:
+                  func: avg
+                  duration: 5min
+                  fill: last
+              - entity: sensor.solar_potencia
+                name: Solar
+                yaxis_id: consumo
+                type: line
+                color: "#ff9800"
+                stroke_width: 1.2
+                unit: W
+                extend_to: now
+                group_by:
+                  func: avg
+                  duration: 5min
+                  fill: last
+              - entity: sensor.felicity_bateria_potencia
+                name: Bateria (W)
+                yaxis_id: consumo
+                type: line
+                color: "#f06292"
+                stroke_width: 1.2
+                unit: W
+                extend_to: now
+                group_by:
+                  func: avg
+                  duration: 5min
+                  fill: last
+            grid_options:
+              columns: full
+      - type: grid
+        cards:
+          - type: heading
+            heading: History
+          - type: statistics-graph
+            title: Last 30 days
+            chart_type: bar
+            period: day
+            days_to_show: 30
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.solar_energia_produzida
+                name: Solar
+              - entity: sensor.casa_consumo_energia
+                name: Home
+      - type: grid
+        cards:
+          - type: heading
+            heading: Inverter settings
+          - type: entities
+            entities:
+              - entity: sensor.output_priority_status
+                name: Output priority
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_select.inverter_output_priority_new
+              - entity: sensor.charge_priority_status
+                name: Charge priority
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_select.inverter_charge_priority_new
+              - entity: sensor.max_charge_current_status
+                name: Max charge current
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_max_charge_current_new
+              - entity: sensor.max_ac_charge_current_status
+                name: Max AC charge current
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_max_ac_charge_current_new
+              - entity: sensor.battery_cut_off_voltage
+                icon: mdi:lock
+              - entity: sensor.battery_bulk_voltage
+                icon: mdi:lock
+              - entity: sensor.battery_float_voltage
+                icon: mdi:lock
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: binary_sensor.inverter_settings_unsaved
+                state: "on"
+            card:
+              type: vertical-stack
+              cards:
+                - type: markdown
+                  content: >
+                    **Unsaved changes**
+
+                    {% for e, n in [('sensor.output_priority_status','Output priority'),
+                                    ('sensor.charge_priority_status','Charge priority'),
+                                    ('sensor.max_charge_current_status','Max charge current'),
+                                    ('sensor.max_ac_charge_current_status','Max AC charge current')] %}
+                    {%- if '→' in states(e) %}
+                    - {{ n }}: {{ states(e) }}
+                    {%- endif %}
+                    {%- endfor %}
+                - type: horizontal-stack
+                  cards:
+                    - type: button
+                      name: Cancel
+                      icon: mdi:undo
+                      tap_action:
+                        action: perform-action
+                        perform_action: script.inverter_settings_reset
+                    - type: button
+                      name: Save to inverter
+                      icon: mdi:content-save
+                      tap_action:
+                        action: perform-action
+                        perform_action: script.inverter_settings_save
+                        confirmation:
+                          text: Write the changed settings to the inverter?
+      - type: grid
+        cards:
+          - type: heading
+            heading: Details
+          - type: entities
+            entities:
+              - sensor.felicity_bateria_corrente
+              - sensor.felicity_bms_tensao
+              - sensor.felicity_bms_limite_tensao_carga
+              - sensor.felicity_bms_limite_tensao_descarga
+              - sensor.solar_tensao
+              - sensor.solar_corrente
+              - sensor.felicity_saida_corrente
+              - sensor.felicity_carga_potencia_aparente
+  - title: History
+    path: history
+    icon: mdi:calendar
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        column_span: 3
+        cards:
+          - type: energy-date-selection
+            grid_options:
+              columns: full
+          - type: statistics-graph
+            title: Bateria, consumo e solar
+            energy_date_selection: true
+            chart_type: line
+            period: 5minute
+            stat_types:
+              - mean
+            entities:
+              - entity: sensor.felicity_bateria_soc
+                name: Bateria
+              - entity: sensor.felicity_carga_potencia_ativa
+                name: Consumo
+              - entity: sensor.solar_potencia
+                name: Solar
+              - entity: sensor.felicity_bateria_potencia
+                name: Bateria (W)
+            grid_options:
+              columns: full
+          - type: statistics-graph
+            title: Consumo diário
+            energy_date_selection: true
+            chart_type: bar
+            period: day
+            stat_types:
+              - change
+            entities:
+              - entity: sensor.casa_consumo_energia
+                name: Consumo
+            grid_options:
+              columns: full

@@ -1,0 +1,56 @@
+# Sensores calculados a partir do Felicity
+template:
+  - sensor:
+      - name: Battery time remaining
+        unique_id: battery_time_remaining
+        unit_of_measurement: h
+        device_class: duration
+        state_class: measurement
+        icon: mdi:battery-clock
+        availability: "{{ states('sensor.bateria_descarga_w')|float(0) > 30 }}"
+        state: >
+          {% set soc = states('sensor.felicity_bateria_soc')|float(0) %}
+          {% set w = states('sensor.bateria_descarga_w')|float(1) %}
+          {{ ([soc - 10, 0]|max / 100 * 5120 / w) | round(1) }}
+      - name: Inverter mode
+        unique_id: inverter_mode_text
+        icon: mdi:sine-wave
+        availability: "{{ has_value('sensor.felicity_modo_de_operacao') }}"
+        state: "{{ ['Power on','Standby','Bypass','Battery','Fault','Line','Charging'][states('sensor.felicity_modo_de_operacao')|int(0)] }}"
+  - binary_sensor:
+      - name: Solar surplus
+        unique_id: solar_surplus
+        icon: mdi:white-balance-sunny
+        delay_off:
+          minutes: 5
+        state: "{{ states('sensor.felicity_bateria_soc')|float(0) >= 95 and states('sensor.solar_potencia')|float(0) > 300 }}"
+  - sensor:
+      - name: Battery charge power
+        unique_id: bateria_carga_w
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: "{{ max(states('sensor.felicity_bateria_potencia')|float(0), 0) }}"
+        availability: "{{ has_value('sensor.felicity_bateria_potencia') }}"
+      - name: Battery discharge power
+        unique_id: bateria_descarga_w
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: "{{ max(-(states('sensor.felicity_bateria_potencia')|float(0)), 0) }}"
+        availability: "{{ has_value('sensor.felicity_bateria_potencia') }}"
+  - sensor:
+      - name: Home consumption (Ah)
+        unique_id: casa_consumo_ah
+        unit_of_measurement: Ah
+        state_class: total_increasing
+        icon: mdi:home-battery
+        availability: "{{ has_value('sensor.casa_consumo_energia') }}"
+        state: "{{ (states('sensor.casa_consumo_energia')|float(0) * 1000 / 51.2) | round(2) }}"
+      - name: Solar generation (Ah)
+        unique_id: solar_geracao_ah
+        unit_of_measurement: Ah
+        state_class: total_increasing
+        icon: mdi:solar-power
+        availability: "{{ has_value('sensor.solar_energia_produzida') }}"
+        state: "{{ (states('sensor.solar_energia_produzida')|float(0) * 1000 / 51.2) | round(2) }}"

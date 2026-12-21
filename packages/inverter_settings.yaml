@@ -1,0 +1,210 @@
+input_select:
+  inverter_output_priority_new:
+    name: Output priority
+    icon: mdi:home-export-outline
+    options:
+      - Utility first — generator first
+      - Solar first — generator tops up
+      - SBU — solar, then battery, then generator
+  inverter_charge_priority_new:
+    name: Charge priority
+    icon: mdi:battery-charging-outline
+    options:
+      - Utility first — generator first
+      - Solar first — generator only without sun
+      - Solar + Utility — both charge together
+      - Only solar — never from generator
+
+input_number:
+  inverter_max_charge_current_new:
+    name: Max charge current
+    icon: mdi:current-dc
+    min: 10
+    max: 100
+    step: 10
+    unit_of_measurement: A
+  inverter_max_ac_charge_current_new:
+    name: Max AC (generator) charge current
+    icon: mdi:current-ac
+    min: 10
+    max: 100
+    step: 10
+    unit_of_measurement: A
+
+template:
+  - sensor:
+      - name: Output priority status
+        unique_id: inverter_output_priority_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.inverter_output_priority_code') }}"
+        state: >
+          {% set s = ['Utility first', 'Solar first', 'SBU'] %}
+          {% set o = state_attr('input_select.inverter_output_priority_new', 'options') %}
+          {% set cur = s[states('sensor.inverter_output_priority_code')|int(1)] %}
+          {% set sel = states('input_select.inverter_output_priority_new') %}
+          {% set new = s[o.index(sel)] if sel in o else cur %}
+          {{ cur if new == cur else cur ~ ' → ' ~ new }}
+      - name: Charge priority status
+        unique_id: inverter_charge_priority_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.inverter_charge_priority_code') }}"
+        state: >
+          {% set s = ['Utility first', 'Solar first', 'Solar + Utility', 'Only solar'] %}
+          {% set o = state_attr('input_select.inverter_charge_priority_new', 'options') %}
+          {% set cur = s[states('sensor.inverter_charge_priority_code')|int(2)] %}
+          {% set sel = states('input_select.inverter_charge_priority_new') %}
+          {% set new = s[o.index(sel)] if sel in o else cur %}
+          {{ cur if new == cur else cur ~ ' → ' ~ new }}
+      - name: Max charge current status
+        unique_id: inverter_max_charge_current_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.inverter_max_charge_current_reading') }}"
+        state: >
+          {% set cur = states('sensor.inverter_max_charge_current_reading')|int %}
+          {% set new = states('input_number.inverter_max_charge_current_new')|int(cur) %}
+          {{ cur ~ ' A' if new == cur else cur ~ ' → ' ~ new ~ ' A' }}
+      - name: Max AC charge current status
+        unique_id: inverter_max_ac_charge_current_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.inverter_max_ac_charge_current_reading') }}"
+        state: >
+          {% set cur = states('sensor.inverter_max_ac_charge_current_reading')|int %}
+          {% set new = states('input_number.inverter_max_ac_charge_current_new')|int(cur) %}
+          {{ cur ~ ' A' if new == cur else cur ~ ' → ' ~ new ~ ' A' }}
+  - binary_sensor:
+      - name: Inverter settings unsaved
+        unique_id: inverter_settings_unsaved
+        icon: mdi:content-save-alert
+        state: >
+          {{ '→' in states('sensor.output_priority_status')
+             or '→' in states('sensor.charge_priority_status')
+             or '→' in states('sensor.max_charge_current_status')
+             or '→' in states('sensor.max_ac_charge_current_status') }}
+
+script:
+  inverter_settings_save:
+    alias: Save inverter settings
+    icon: mdi:content-save
+    mode: single
+    sequence:
+      - variables:
+          o: "{{ state_attr('input_select.inverter_output_priority_new', 'options') }}"
+          c: "{{ state_attr('input_select.inverter_charge_priority_new', 'options') }}"
+      - if:
+          - condition: template
+            value_template: "{{ '→' in states('sensor.output_priority_status') }}"
+        then:
+          - action: modbus.write_register
+            data:
+              hub: felicity
+              slave: 1
+              address: 8490
+              value: "{{ o.index(states('input_select.inverter_output_priority_new')) }}"
+          - delay: "00:00:01"
+      - if:
+          - condition: template
+            value_template: "{{ '→' in states('sensor.charge_priority_status') }}"
+        then:
+          - action: modbus.write_register
+            data:
+              hub: felicity
+              slave: 1
+              address: 8492
+              value: "{{ c.index(states('input_select.inverter_charge_priority_new')) }}"
+          - delay: "00:00:01"
+      - if:
+          - condition: template
+            value_template: "{{ '→' in states('sensor.max_charge_current_status') }}"
+        then:
+          - action: modbus.write_register
+            data:
+              hub: felicity
+              slave: 1
+              address: 8494
+              value: "{{ states('input_number.inverter_max_charge_current_new')|int }}"
+          - delay: "00:00:01"
+      - if:
+          - condition: template
+            value_template: "{{ '→' in states('sensor.max_ac_charge_current_status') }}"
+        then:
+          - action: modbus.write_register
+            data:
+              hub: felicity
+              slave: 1
+              address: 8496
+              value: "{{ states('input_number.inverter_max_ac_charge_current_new')|int }}"
+      - delay: "00:00:03"
+      - action: homeassistant.update_entity
+        target:
+          entity_id:
+            - sensor.inverter_output_priority_code
+            - sensor.inverter_charge_priority_code
+            - sensor.inverter_max_charge_current_reading
+            - sensor.inverter_max_ac_charge_current_reading
+      - delay: "00:00:03"
+      - action: script.inverter_settings_reset
+
+  inverter_settings_reset:
+    alias: Discard inverter changes
+    icon: mdi:undo
+    mode: queued
+    sequence:
+      - variables:
+          o: "{{ state_attr('input_select.inverter_output_priority_new', 'options') }}"
+          c: "{{ state_attr('input_select.inverter_charge_priority_new', 'options') }}"
+      - if:
+          - condition: template
+            value_template: "{{ has_value('sensor.inverter_output_priority_code') }}"
+        then:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.inverter_output_priority_new
+            data:
+              option: "{{ o[states('sensor.inverter_output_priority_code')|int] }}"
+      - if:
+          - condition: template
+            value_template: "{{ has_value('sensor.inverter_charge_priority_code') }}"
+        then:
+          - action: input_select.select_option
+            target:
+              entity_id: input_select.inverter_charge_priority_new
+            data:
+              option: "{{ c[states('sensor.inverter_charge_priority_code')|int] }}"
+      - if:
+          - condition: template
+            value_template: "{{ has_value('sensor.inverter_max_charge_current_reading') }}"
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.inverter_max_charge_current_new
+            data:
+              value: "{{ states('sensor.inverter_max_charge_current_reading')|int }}"
+      - if:
+          - condition: template
+            value_template: "{{ has_value('sensor.inverter_max_ac_charge_current_reading') }}"
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.inverter_max_ac_charge_current_new
+            data:
+              value: "{{ states('sensor.inverter_max_ac_charge_current_reading')|int }}"
+
+automation:
+  - id: inverter_settings_form_sync
+    alias: Inverter settings - keep form in sync
+    mode: restart
+    triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: state
+        entity_id:
+          - sensor.inverter_output_priority_code
+          - sensor.inverter_charge_priority_code
+          - sensor.inverter_max_charge_current_reading
+          - sensor.inverter_max_ac_charge_current_reading
+        not_to:
+          - unavailable
+          - unknown
+    actions:
+      - delay: "00:00:05"
+      - action: script.inverter_settings_reset
