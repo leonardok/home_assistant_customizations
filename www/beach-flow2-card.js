@@ -32,7 +32,7 @@
 //   projection: sensor.battery_soc_projected_sunrise   # night projection / day preview (attributes)
 //   last_night_drain: sensor.last_night_drain
 //   temps: [{entity, name, warn, crit}, ...]
-//   thresholds: {load_warn: 70, load_crit: 90, soh_warn: 90, soh_crit: 80, bms_soc_delta: 5, spare_min: 500, stale_min: 5}
+//   thresholds: {load_warn: 70, load_crit: 90, soh_warn: 90, soh_crit: 80, bms_soc_delta: 5, spare_min: 500, stale_min: 10}
 //   wide_breakpoint: 760
 
 const C = {
@@ -52,7 +52,7 @@ const C = {
 };
 const LEVEL_COLOR = { error: C.error, warning: C.warn, success: C.ok, ok: C.ok };
 const LEVEL_ICON = { error: "mdi:alert-octagon", warning: "mdi:alert", success: "mdi:white-balance-sunny", ok: "mdi:check-circle" };
-const DEFAULT_THRESHOLDS = { load_warn: 70, load_crit: 90, soh_warn: 90, soh_crit: 80, bms_soc_delta: 5, spare_min: 500, stale_min: 5 };
+const DEFAULT_THRESHOLDS = { load_warn: 70, load_crit: 90, soh_warn: 90, soh_crit: 80, bms_soc_delta: 5, spare_min: 500, stale_min: 10 };
 const PROJ_ATTRS = ["mode", "best", "generator_at", "cutoff_at", "takeover", "preview", "preview_generator_at",
   "rate_low_w", "rate_high_w", "preview_from", "acs_in_load"];
 
@@ -176,9 +176,18 @@ class BeachFlow2Card extends HTMLElement {
   }
 
   _lastDataTime() {
-    const ls = this._st(this._config.last_soc);
-    const t = ls && ls.attributes && ls.attributes.updated_at ? new Date(ls.attributes.updated_at) : null;
-    return t && !isNaN(t) ? t : null;
+    // Newest update among the fast-polled power sensors (they change every few seconds while
+    // the inverter answers). SOC alone can sit at the same value for hours, so it is only a fallback.
+    const c = this._config;
+    const times = [];
+    for (const e of [c.solar, c.battery, c.home]) {
+      const st = this._st(e);
+      if (st && st.last_updated && !["unavailable", "unknown"].includes(st.state)) times.push(new Date(st.last_updated));
+    }
+    const ls = this._st(c.last_soc);
+    if (ls && ls.attributes && ls.attributes.updated_at) times.push(new Date(ls.attributes.updated_at));
+    const valid = times.filter((t) => !isNaN(t));
+    return valid.length ? new Date(Math.max(...valid)) : null;
   }
 
   // ------------------------------------------------------------------ health model

@@ -426,10 +426,9 @@ views:
       - type: entity
         entity: sensor.battery_state_of_charge
         color: green
-        label:
-          - type: text
-            text: Battery
-        content: state
+        name: Battery
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: sensor.battery_state_of_charge
@@ -443,10 +442,9 @@ views:
                 below: 50
       - type: entity
         entity: sensor.battery_state_of_charge
-        label:
-          - type: text
-            text: Battery
-        content: state
+        name: Battery
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: sensor.battery_state_of_charge
@@ -456,10 +454,9 @@ views:
       - type: entity
         entity: sensor.battery_state_of_charge
         color: amber
-        label:
-          - type: text
-            text: Battery
-        content: state
+        name: Battery
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.battery_state_of_charge
@@ -472,10 +469,9 @@ views:
       - type: entity
         entity: sensor.battery_state_of_charge
         color: red
-        label:
-          - type: text
-            text: Battery
-        content: state
+        name: Battery
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.battery_state_of_charge
@@ -484,34 +480,30 @@ views:
         entity: sensor.battery_power
         icon: mdi:battery-charging
         color: teal
-        label:
-          - type: text
-            text: Battery W
-        content: state
+        name: Battery W
+        show_name: true
+        show_state: true
       - type: entity
         entity: sensor.solar_power
         icon: mdi:solar-power-variant
         color: orange
-        label:
-          - type: text
-            text: Solar
-        content: state
+        name: Solar
+        show_name: true
+        show_state: true
       - type: entity
         entity: sensor.home_power
         icon: mdi:home-lightning-bolt
         color: blue
-        label:
-          - type: text
-            text: Home
-        content: state
+        name: Home
+        show_name: true
+        show_state: true
       - type: entity
         entity: sensor.inverter_mode
         icon: mdi:sine-wave
         color: light-blue
-        label:
-          - type: text
-            text: Mode
-        content: state
+        name: Mode
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: sensor.inverter_mode
@@ -524,10 +516,9 @@ views:
         entity: sensor.inverter_mode
         icon: mdi:sine-wave
         color: red
-        label:
-          - type: text
-            text: Mode
-        content: state
+        name: Mode
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: sensor.inverter_mode
@@ -541,10 +532,9 @@ views:
       - type: entity
         entity: sensor.inverter_mode
         icon: mdi:sine-wave
-        label:
-          - type: text
-            text: Mode
-        content: state
+        name: Mode
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: sensor.inverter_mode
@@ -554,10 +544,9 @@ views:
       - type: entity
         entity: binary_sensor.inverter_communication
         color: green
-        label:
-          - type: text
-            text: Link
-        content: state
+        name: Link
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.inverter_communication
@@ -565,10 +554,9 @@ views:
       - type: entity
         entity: binary_sensor.inverter_communication
         color: red
-        label:
-          - type: text
-            text: Link
-        content: state
+        name: Link
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.inverter_communication
@@ -576,10 +564,9 @@ views:
       - type: entity
         entity: binary_sensor.inverter_fault
         color: green
-        label:
-          - type: text
-            text: Fault
-        content: state
+        name: Fault
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.inverter_fault
@@ -587,20 +574,18 @@ views:
       - type: entity
         entity: binary_sensor.inverter_fault
         color: red
-        label:
-          - type: text
-            text: Fault
-        content: state
+        name: Fault
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.inverter_fault
             state: 'on'
       - type: entity
         entity: binary_sensor.inverter_fault
-        label:
-          - type: text
-            text: Fault
-        content: state
+        name: Fault
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.inverter_fault
@@ -610,10 +595,9 @@ views:
       - type: entity
         entity: binary_sensor.bms_communication
         color: green
-        label:
-          - type: text
-            text: BMS
-        content: state
+        name: BMS
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.bms_communication
@@ -621,20 +605,18 @@ views:
       - type: entity
         entity: binary_sensor.bms_communication
         color: red
-        label:
-          - type: text
-            text: BMS
-        content: state
+        name: BMS
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.bms_communication
             state: 'off'
       - type: entity
         entity: binary_sensor.bms_communication
-        label:
-          - type: text
-            text: BMS
-        content: state
+        name: BMS
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.bms_communication
@@ -644,10 +626,9 @@ views:
       - type: entity
         entity: binary_sensor.generator_running
         icon: mdi:engine-off
-        label:
-          - type: text
-            text: Gen
-        content: state
+        name: Gen
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.generator_running
@@ -656,10 +637,9 @@ views:
         entity: binary_sensor.generator_running
         icon: mdi:engine
         color: deep-purple
-        label:
-          - type: text
-            text: Gen
-        content: state
+        name: Gen
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: binary_sensor.generator_running
@@ -667,10 +647,9 @@ views:
       - type: entity
         entity: sensor.inverter_temperature
         icon: mdi:thermometer
-        label:
-          - type: text
-            text: Inverter
-        content: state
+        name: Inverter
+        show_name: true
+        show_state: true
         visibility:
           - condition: not
             conditions:
@@ -681,10 +660,9 @@ views:
         entity: sensor.inverter_temperature
         icon: mdi:thermometer
         color: amber
-        label:
-          - type: text
-            text: Inverter
-        content: state
+        name: Inverter
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.inverter_temperature
@@ -698,10 +676,9 @@ views:
         entity: sensor.inverter_temperature
         icon: mdi:thermometer
         color: red
-        label:
-          - type: text
-            text: Inverter
-        content: state
+        name: Inverter
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.inverter_temperature
@@ -709,10 +686,9 @@ views:
       - type: entity
         entity: sensor.transformer_temperature
         icon: mdi:thermometer
-        label:
-          - type: text
-            text: Transformer
-        content: state
+        name: Transformer
+        show_name: true
+        show_state: true
         visibility:
           - condition: not
             conditions:
@@ -723,10 +699,9 @@ views:
         entity: sensor.transformer_temperature
         icon: mdi:thermometer
         color: amber
-        label:
-          - type: text
-            text: Transformer
-        content: state
+        name: Transformer
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.transformer_temperature
@@ -740,10 +715,9 @@ views:
         entity: sensor.transformer_temperature
         icon: mdi:thermometer
         color: red
-        label:
-          - type: text
-            text: Transformer
-        content: state
+        name: Transformer
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.transformer_temperature
@@ -751,10 +725,9 @@ views:
       - type: entity
         entity: sensor.solar_charger_temperature
         icon: mdi:thermometer
-        label:
-          - type: text
-            text: Charger
-        content: state
+        name: Charger
+        show_name: true
+        show_state: true
         visibility:
           - condition: not
             conditions:
@@ -765,10 +738,9 @@ views:
         entity: sensor.solar_charger_temperature
         icon: mdi:thermometer
         color: amber
-        label:
-          - type: text
-            text: Charger
-        content: state
+        name: Charger
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.solar_charger_temperature
@@ -782,10 +754,9 @@ views:
         entity: sensor.solar_charger_temperature
         icon: mdi:thermometer
         color: red
-        label:
-          - type: text
-            text: Charger
-        content: state
+        name: Charger
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.solar_charger_temperature
@@ -793,10 +764,9 @@ views:
       - type: entity
         entity: sensor.battery_temperature
         icon: mdi:thermometer
-        label:
-          - type: text
-            text: Batt temp
-        content: state
+        name: Batt temp
+        show_name: true
+        show_state: true
         visibility:
           - condition: not
             conditions:
@@ -807,10 +777,9 @@ views:
         entity: sensor.battery_temperature
         icon: mdi:thermometer
         color: amber
-        label:
-          - type: text
-            text: Batt temp
-        content: state
+        name: Batt temp
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.battery_temperature
@@ -824,10 +793,9 @@ views:
         entity: sensor.battery_temperature
         icon: mdi:thermometer
         color: red
-        label:
-          - type: text
-            text: Batt temp
-        content: state
+        name: Batt temp
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.battery_temperature
@@ -835,10 +803,9 @@ views:
       - type: entity
         entity: sensor.inverter_load_percentage
         icon: mdi:gauge
-        label:
-          - type: text
-            text: Load
-        content: state
+        name: Load
+        show_name: true
+        show_state: true
         visibility:
           - condition: not
             conditions:
@@ -849,10 +816,9 @@ views:
         entity: sensor.inverter_load_percentage
         icon: mdi:gauge
         color: amber
-        label:
-          - type: text
-            text: Load
-        content: state
+        name: Load
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.inverter_load_percentage
@@ -866,10 +832,9 @@ views:
         entity: sensor.inverter_load_percentage
         icon: mdi:gauge
         color: red
-        label:
-          - type: text
-            text: Load
-        content: state
+        name: Load
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.inverter_load_percentage
@@ -878,32 +843,28 @@ views:
         entity: sensor.battery_voltage
         icon: mdi:flash-triangle
         color: teal
-        label:
-          - type: text
-            text: Batt V
-        content: state
+        name: Batt V
+        show_name: true
+        show_state: true
       - type: entity
         entity: sensor.inverter_output_voltage
         icon: mdi:sine-wave
-        label:
-          - type: text
-            text: Out V
-        content: state
+        name: Out V
+        show_name: true
+        show_state: true
       - type: entity
         entity: sensor.inverter_output_frequency
         icon: mdi:sine-wave
-        label:
-          - type: text
-            text: Out Hz
-        content: state
+        name: Out Hz
+        show_name: true
+        show_state: true
       - type: entity
         entity: sensor.battery_state_of_health
         icon: mdi:battery-heart-variant
         color: green
-        label:
-          - type: text
-            text: SoH
-        content: state
+        name: SoH
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: sensor.battery_state_of_health
@@ -918,10 +879,9 @@ views:
       - type: entity
         entity: sensor.battery_state_of_health
         icon: mdi:battery-heart-variant
-        label:
-          - type: text
-            text: SoH
-        content: state
+        name: SoH
+        show_name: true
+        show_state: true
         visibility:
           - condition: state
             entity: sensor.battery_state_of_health
@@ -932,10 +892,9 @@ views:
         entity: sensor.battery_state_of_health
         icon: mdi:battery-heart-variant
         color: amber
-        label:
-          - type: text
-            text: SoH
-        content: state
+        name: SoH
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.battery_state_of_health
@@ -949,10 +908,9 @@ views:
         entity: sensor.battery_state_of_health
         icon: mdi:battery-heart-variant
         color: red
-        label:
-          - type: text
-            text: SoH
-        content: state
+        name: SoH
+        show_name: true
+        show_state: true
         visibility:
           - condition: numeric_state
             entity: sensor.battery_state_of_health
@@ -1021,7 +979,7 @@ views:
               soh_crit: 80
               bms_soc_delta: 5
               spare_min: 500
-              stale_min: 5
+              stale_min: 10
             wide_breakpoint: 760
             grid_options:
               columns: full
