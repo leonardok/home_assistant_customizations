@@ -26,14 +26,16 @@ script:
           title: "{{ title }}"
           message: "{{ message }}"
           notification_id: "{{ tag | default('beach') }}"
-      # Canal de notificação no celular: troque NOTIFY_TARGET pelo serviço do seu HA.
-      - action: notify.NOTIFY_TARGET
+      - action: notify.mobile_app_leonardos_iphone_12_pro
         continue_on_error: true
         data:
           title: "{{ title }}"
           message: "{{ message }}"
           data:
             tag: "{{ tag | default('beach') }}"
+            # iOS: a later message with the same id replaces the earlier one
+            apns_headers:
+              apns-collapse-id: "{{ tag | default('beach') }}"
 
 automation:
   - id: beach_inverter_communication_lost
