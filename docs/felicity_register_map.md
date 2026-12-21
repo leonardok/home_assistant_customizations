@@ -14,6 +14,9 @@ Status: **confirmed** (checked against a known physical value, or in use in HA a
 **probable** (fits the evidence, one more test would settle it), **unknown**.
 Type `u16`/`s16`/`u32` (u32 = two registers, high word first); value = raw × scale.
 
+Values in the discover map are single reads taken while HA was polling, so a few are
+replies to HA's own requests (4388 was one). Trust snapshots (block reads) for values.
+
 ## Address space (discover 2026-12-21)
 
 2926 registers answer; 151 single hits were rejected as collisions (exception 2 when read
@@ -57,11 +60,11 @@ again). Everything else returns exception 2.
 | 4367 | 0x110F | load_power | u16 | 1 | W | R | confirmed | In HA |
 | 4368 | 0x1110 | load_apparent_power | u16 | 1 | VA | R | confirmed | In HA; equals 4364 × 4365 |
 | 4369 | 0x1111 | ac_output_voltage | u16 | 0.1 | V | R | probable | fsolar + Felicity-Inverter-Monitor; equals 4364 |
-| 4370 | 0x1112 | ? | u16 | | | R | unknown | Constant so far |
+| 4370 | 0x1112 | ? | u16 | | | R | unknown | Small value that steps slowly (7 → 8 within a minute); moves with 4398 |
 | 4371 | 0x1113 | ? frequency | u16 | 0.01 | Hz | R | probable | Reads ≈ 60.00 with the generator off |
 | 4372 | 0x1114 | ? | | | | R | unknown | 0 so far |
-| 4373 | 0x1115 | ? active power (inverter side?) | u16 | 1 | W | R | unknown | Tracks 4382 |
-| 4374 | 0x1116 | ? apparent power (inverter side?) | u16 | 1 | VA | R | unknown | Tracks 4383 |
+| 4373 | 0x1115 | ? active power (copy of 4382) | u16 | 1 | W | R | probable | Equal to 4382 in every snapshot |
+| 4374 | 0x1116 | ? apparent power (copy of 4383) | u16 | 1 | VA | R | probable | Equal to 4383 in every snapshot |
 | 4375 | 0x1117 | ac_input_voltage | u16 | 0.1 | V | R | confirmed | In HA |
 | 4376 | 0x1118 | ac_input_current? | u16 | 0.1? | A? | R | unknown | 0 with generator off; between AC-in V and Hz. **Test with generator on** |
 | 4377 | 0x1119 | ac_input_frequency | u16 | 0.01 | Hz | R | confirmed | In HA |
@@ -75,7 +78,7 @@ again). Everything else returns exception 2.
 | 4385 | 0x1121 | transformer_temperature | s16 | 1 | °C | R | confirmed | In HA |
 | 4386 | 0x1122 | inverter_temperature | s16 | 1 | °C | R | confirmed | In HA |
 | 4387 | 0x1123 | battery_temperature | s16 | 1 | °C | R | confirmed | In HA |
-| 4388 | 0x1124 | ? temperature | s16 | 1 | °C | R | unknown | fsolar says bus voltage ×0.1, but the reading would be a few volts; looks like a temperature (equals 4387) |
+| 4388 | 0x1124 | bus_voltage | u16 | 0.1 | V | R | probable | fsolar; ≈ 420 V in snapshots (plausible DC bus). The small value in the discover map was a reply to an HA poll of 4387 |
 | 4390 | 0x1126 | pv_voltage | u16 | 0.1 | V | R | confirmed | In HA |
 | 4391 | 0x1127 | ? | | | | R | unknown | |
 | 4392 | 0x1128 | charger_battery_voltage | u16 | 0.01 | V | R | probable | Equals 4360 |
@@ -83,7 +86,7 @@ again). Everything else returns exception 2.
 | 4394 | 0x112A | pv_power | s16 | 1 | W | R | confirmed | In HA; equals 4390 × 4393 |
 | 4395 | 0x112B | scc_temperature | s16 | 1 | °C | R | confirmed | In HA |
 | 4396 | 0x112C | scc_charge_mode | u16 | enum | | R | probable | fsolar |
-| 4398–4399 | 0x112E–0x112F | energy counter A | u32 | ? | Wh? | R | unknown | High word + low word pattern; watch increments |
+| 4398–4399 | 0x112E–0x112F | ? | u16 | | | R | unknown | **Not** a 32-bit counter: 4398 steps 6 → 7 → 8 while 4399 drifts ± a few units around 3830 |
 | 4400 | 0x1130 | bms_flags | u16 | bits | | R | confirmed | In HA; bit0 comm, bit1 version, bit2 forced charge, bit3 charge stopped, bit4 discharge stopped |
 | 4401 | 0x1131 | bms_connect_count | u16 | | | R | probable | fsolar |
 | 4402 | 0x1132 | bms_soc | u16 | 1 | % | R | probable | fsolar; equals 4363 |
@@ -93,14 +96,14 @@ again). Everything else returns exception 2.
 | 4406 | 0x1136 | bms_max_charge_current | u16 | 0.1 | A | R | confirmed | In HA; drops near full charge (BMS tapering) |
 | 4407 | 0x1137 | bms_max_discharge_current | u16 | 0.1 | A | R | confirmed | In HA |
 | 4408 | 0x1138 | bms_fault_code | u16 | | | R | confirmed | In HA |
-| 4411–4412 | 0x113B–0x113C | energy counter B | u32 | ? | Wh? | R | unknown | 4413–4414 holds the same value |
-| 4413–4414 | 0x113D–0x113E | energy counter B' | u32 | ? | Wh? | R | unknown | |
-| 4415–4416 | 0x113F–0x1140 | energy counter C | u32 | ? | Wh? | R | unknown | |
-| 4417–4418 | 0x1141–0x1142 | energy today? | u32 | 1? | Wh? | R | unknown | Size plausible for PV energy so far today |
-| 4427–4428 | 0x114B–0x114C | energy counter D | u32 | ? | Wh? | R | unknown | 4429–4430 holds the same value |
-| 4429–4430 | 0x114D–0x114E | energy counter D' | u32 | ? | Wh? | R | unknown | |
-| 4431–4432 | 0x114F–0x1150 | energy counter E | u32 | ? | Wh? | R | unknown | |
-| 4433–4434 | 0x1151–0x1152 | energy today? | u32 | 1? | Wh? | R | unknown | Small, day-sized value |
+| 4411–4412 | 0x113B–0x113C | pv_energy_total | u32 | 1 | Wh | R | probable | Rises with PV: +4 Wh in 60 s at ≈ 250 W PV. Same value in 4413–4414 |
+| 4413–4414 | 0x113D–0x113E | pv_energy_total (copy) | u32 | 1 | Wh | R | probable | Equal to 4411–4412 |
+| 4415–4416 | 0x113F–0x1140 | pv_energy_month? | u32 | 1 | Wh | R | probable | Rises at the same rate as the PV total; size fits ~21 days of PV. Confirm at the month rollover |
+| 4417–4418 | 0x1141–0x1142 | pv_energy_today | u32 | 1 | Wh | R | probable | Rises at the PV rate; +346 Wh in ~47 min matches the PV readings. Confirm it resets at midnight |
+| 4427–4428 | 0x114B–0x114C | load_energy_total? | u32 | 1 | Wh | R | probable | +2 Wh in 60 s at ≈ 100 W load, and kept rising while the battery was charging (so not battery discharge). Same value in 4429–4430 |
+| 4429–4430 | 0x114D–0x114E | load_energy_total (copy) | u32 | 1 | Wh | R | probable | Equal to 4427–4428 |
+| 4431–4432 | 0x114F–0x1150 | load_energy_month? | u32 | 1 | Wh | R | probable | Same rate as 4427–4428; month-sized value |
+| 4433–4434 | 0x1151–0x1152 | load_energy_today? | u32 | 1 | Wh | R | probable | Same rate as 4427–4428; confirm it resets at midnight. The AC test separates load from AC-input energy |
 | 4441–4443 | 0x1159–0x115B | pv2 V/A/W | | 0.1/0.1/1 | | R | probable | fsolar; 0 (one string only) |
 | 4444 | 0x115C | ? | | | | R | unknown | |
 | 4453–4456 | 0x1165–0x1168 | generator port V/A/Hz/W | | 0.1/0.1/0.01/1 | | R | unknown | fsolar; 0 — the generator is on the AC input here |
@@ -128,9 +131,9 @@ again). Everything else returns exception 2.
 | 4626–4627 | 0x1212–0x1213 | battery capacity? | u32 | 0.001? | Ah? | R | unknown | Reads exactly 100000 = 100.000 Ah, one FLA48100 |
 | 4628 | 0x1214 | ? | u16 | | | R | unknown | |
 | 4629 | 0x1215 | battery_pack_count? | u16 | 1 | | R | probable | Reads 2: two packs in parallel |
-| 4633 | 0x1219 | cell_voltage_max | u16 | 0.001 | V | R | probable | LiFePO4 cell range; 16 × value ≈ pack voltage |
+| 4633 | 0x1219 | cell_voltage_max | u16 | 0.001 | V | R | probable | LiFePO4 cell range; 16 × value ≈ pack voltage; falls with 4621 while discharging |
 | 4634 | 0x121A | cell_voltage_max_index? | u16 | | | R | unknown | |
-| 4635 | 0x121B | cell_voltage_min | u16 | 0.001 | V | R | probable | Slightly below 4633 |
+| 4635 | 0x121B | cell_voltage_min | u16 | 0.001 | V | R | probable | Slightly below 4633; falls with 4621 |
 | 4636 | 0x121C | cell_voltage_min_index? | u16 | | | R | unknown | |
 | 4637 | 0x121D | cell_temperature_max | u16 | 0.1 | °C | R | probable | Close to battery temperature (4387) |
 | 4638 | 0x121E | cell_temperature_max_index? | u16 | | | R | unknown | |
@@ -165,7 +168,7 @@ again). Everything else returns exception 2.
 | 8504 | 0x2138 | battery_cutoff_soc | u16 | 1 | % | R/W | probable | In the HA settings form; fsolar 0–90 step 5. Check against the LCD |
 | 8505 | 0x2139 | clock year/month | u16 | hi = YY, lo = MM | | R | confirmed | Decoded to the scan's date and time |
 | 8506 | 0x213A | clock day/hour | u16 | hi = DD, lo = hh | | R | confirmed | |
-| 8507 | 0x213B | clock minute/second | u16 | hi = mm, lo = ss | | R | confirmed | |
+| 8507 | 0x213B | clock minute/second | u16 | hi = mm, lo = ss | | R | confirmed | Two snapshots 84 s apart decode 84 s apart |
 | 8508 | 0x213C | ? | u16 | | | ? | unknown | |
 | 8511 | 0x213F | back_to_utility_soc | u16 | 1 | % | R/W | probable | In the HA settings form |
 | 8512 | 0x2140 | back_to_battery_soc | u16 | 1 | % | R/W | probable | In the HA settings form |
