@@ -231,6 +231,36 @@ views:
                 tap_action:
                   action: more-info
                   entity: input_number.inverter_back_to_battery_soc_new
+              - entity: sensor.buzzer_status
+                name: Buzzer
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_buzzer_new
+              - entity: sensor.overload_restart_status
+                name: Overload restart
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_overload_restart_new
+              - entity: sensor.over_temperature_restart_status
+                name: Over temperature restart
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_over_temperature_restart_new
+              - entity: sensor.lcd_backlight_status
+                name: LCD backlight
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_lcd_backlight_new
+              - entity: sensor.overload_to_bypass_status
+                name: Overload to bypass
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_overload_to_bypass_new
               - entity: sensor.battery_cut_off_voltage
                 icon: mdi:lock
               - entity: sensor.battery_bulk_voltage
@@ -255,7 +285,12 @@ views:
                                     ('sensor.max_ac_charge_current_status','Max AC charge current'),
                                     ('sensor.cut_off_soc_status','Battery cut-off SOC'),
                                     ('sensor.back_to_utility_soc_status','Generator starts at SOC'),
-                                    ('sensor.back_to_battery_soc_status','Back to battery at SOC')] %}
+                                    ('sensor.back_to_battery_soc_status','Back to battery at SOC'),
+                                    ('sensor.buzzer_status','Buzzer'),
+                                    ('sensor.overload_restart_status','Overload restart'),
+                                    ('sensor.over_temperature_restart_status','Over temperature restart'),
+                                    ('sensor.lcd_backlight_status','LCD backlight'),
+                                    ('sensor.overload_to_bypass_status','Overload to bypass')] %}
                     {%- if '→' in states(e) %}
                     - {{ n }}: {{ states(e) }}
                     {%- endif %}
@@ -286,7 +321,9 @@ views:
             heading: Health
           - type: entities
             entities:
+              - binary_sensor.inverter_communication
               - binary_sensor.inverter_fault
+              - sensor.inverter_fault_description
               - binary_sensor.bms_communication
               - binary_sensor.bms_charge_stopped
               - binary_sensor.bms_discharge_stopped
