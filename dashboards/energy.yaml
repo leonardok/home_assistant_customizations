@@ -13,10 +13,10 @@ views:
         entity: sensor.inverter_mode
         name: Mode
       - type: entity
-        entity: sensor.felicity_saida_tensao
+        entity: sensor.inverter_output_voltage
         name: Output
       - type: entity
-        entity: sensor.felicity_saida_frequencia
+        entity: sensor.inverter_output_frequency
         name: Frequency
     sections:
       - type: grid
@@ -24,26 +24,26 @@ views:
           - type: heading
             heading: Now
           - type: tile
-            entity: sensor.solar_potencia
+            entity: sensor.solar_power
             name: Solar
             icon: mdi:solar-power
             color: orange
           - type: tile
-            entity: sensor.felicity_carga_potencia_ativa
+            entity: sensor.home_power
             name: Home
             icon: mdi:home-lightning-bolt
             color: blue
           - type: tile
-            entity: sensor.felicity_bateria_potencia
+            entity: sensor.battery_power
             name: Battery (+ charging)
             icon: mdi:battery-charging
             color: teal
           - type: tile
-            entity: sensor.felicity_bateria_soc
+            entity: sensor.battery_state_of_charge
             name: Battery level
             color: green
           - type: tile
-            entity: sensor.felicity_bateria_tensao
+            entity: sensor.battery_voltage
             name: Battery voltage
             icon: mdi:flash-triangle
             color: teal
@@ -52,10 +52,10 @@ views:
             name: Battery time left
             color: teal
           - type: custom:beach-flow-card
-            solar: sensor.solar_potencia
-            battery: sensor.felicity_bateria_potencia
-            battery_soc: sensor.felicity_bateria_soc
-            home: sensor.felicity_carga_potencia_ativa
+            solar: sensor.solar_power
+            battery: sensor.battery_power
+            battery_soc: sensor.battery_state_of_charge
+            home: sensor.home_power
             grid_options:
               columns: 12
       - type: grid
@@ -115,7 +115,7 @@ views:
                   labels:
                     show: false
             series:
-              - entity: sensor.felicity_bateria_soc
+              - entity: sensor.battery_state_of_charge
                 name: Bateria
                 yaxis_id: bateria
                 type: area
@@ -128,7 +128,7 @@ views:
                   func: last
                   duration: 5min
                   fill: last
-              - entity: sensor.felicity_carga_potencia_ativa
+              - entity: sensor.home_power
                 name: Consumo
                 yaxis_id: consumo
                 type: area
@@ -141,7 +141,7 @@ views:
                   func: avg
                   duration: 5min
                   fill: last
-              - entity: sensor.solar_potencia
+              - entity: sensor.solar_power
                 name: Solar
                 yaxis_id: consumo
                 type: line
@@ -153,7 +153,7 @@ views:
                   func: avg
                   duration: 5min
                   fill: last
-              - entity: sensor.felicity_bateria_potencia
+              - entity: sensor.battery_power
                 name: Bateria (W)
                 yaxis_id: consumo
                 type: line
@@ -179,9 +179,9 @@ views:
             stat_types:
               - change
             entities:
-              - entity: sensor.solar_energia_produzida
+              - entity: sensor.solar_energy_produced
                 name: Solar
-              - entity: sensor.casa_consumo_energia
+              - entity: sensor.home_energy_consumed
                 name: Home
       - type: grid
         cards:
@@ -261,14 +261,14 @@ views:
             heading: Details
           - type: entities
             entities:
-              - sensor.felicity_bateria_corrente
-              - sensor.felicity_bms_tensao
-              - sensor.felicity_bms_limite_tensao_carga
-              - sensor.felicity_bms_limite_tensao_descarga
-              - sensor.solar_tensao
-              - sensor.solar_corrente
-              - sensor.felicity_saida_corrente
-              - sensor.felicity_carga_potencia_aparente
+              - sensor.battery_current
+              - sensor.battery_voltage_bms
+              - sensor.battery_max_charge_voltage
+              - sensor.battery_min_discharge_voltage
+              - sensor.solar_voltage
+              - sensor.solar_current
+              - sensor.inverter_output_current
+              - sensor.home_apparent_power
   - title: History
     path: history
     icon: mdi:calendar
@@ -289,13 +289,13 @@ views:
             stat_types:
               - mean
             entities:
-              - entity: sensor.felicity_bateria_soc
+              - entity: sensor.battery_state_of_charge
                 name: Bateria
-              - entity: sensor.felicity_carga_potencia_ativa
+              - entity: sensor.home_power
                 name: Consumo
-              - entity: sensor.solar_potencia
+              - entity: sensor.solar_power
                 name: Solar
-              - entity: sensor.felicity_bateria_potencia
+              - entity: sensor.battery_power
                 name: Bateria (W)
             grid_options:
               columns: full
@@ -307,7 +307,7 @@ views:
             stat_types:
               - change
             entities:
-              - entity: sensor.casa_consumo_energia
+              - entity: sensor.home_energy_consumed
                 name: Consumo
             grid_options:
               columns: full

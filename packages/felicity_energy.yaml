@@ -1,7 +1,7 @@
 # Acumuladores de energia (kWh)
 sensor:
   - platform: integration
-    source: sensor.bateria_carga_w
+    source: sensor.battery_charge_power
     name: Battery energy charged
     unique_id: bateria_energia_carga
     unit_prefix: k
@@ -9,7 +9,7 @@ sensor:
     method: left
     round: 3
   - platform: integration
-    source: sensor.bateria_descarga_w
+    source: sensor.battery_discharge_power
     name: Battery energy discharged
     unique_id: bateria_energia_descarga
     unit_prefix: k
@@ -17,7 +17,7 @@ sensor:
     method: left
     round: 3
   - platform: integration
-    source: sensor.felicity_carga_potencia_ativa
+    source: sensor.home_power
     name: Home energy consumed
     unique_id: casa_consumo_energia
     unit_prefix: k
@@ -25,7 +25,7 @@ sensor:
     method: left
     round: 3
   - platform: integration
-    source: sensor.solar_potencia
+    source: sensor.solar_power
     name: Solar energy produced
     unique_id: solar_energia
     unit_prefix: k

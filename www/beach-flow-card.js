@@ -1,10 +1,10 @@
 // beach-flow-card v2: horizontal real-time power flow for Home Assistant
 // Top row: Solar | Battery | Home   Bottom row: Grid | Gen (optional, shown dimmed until configured)
 //   type: custom:beach-flow-card
-//   solar: sensor.solar_potencia
-//   battery: sensor.felicity_bateria_potencia   # W, positive = charging (invert_battery: true if opposite)
-//   battery_soc: sensor.felicity_bateria_soc
-//   home: sensor.felicity_carga_potencia_ativa
+//   solar: sensor.solar_power
+//   battery: sensor.battery_power   # W, positive = charging (invert_battery: true if opposite)
+//   battery_soc: sensor.battery_state_of_charge
+//   home: sensor.home_power
 //   grid: sensor.xxx   # optional, W imported
 //   gen: sensor.yyy    # optional, W from generator
 class BeachFlowCard extends HTMLElement {

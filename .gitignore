@@ -9,7 +9,9 @@
 !/packages/
 !/dashboards/
 !/www/
+!/tools/
 /www/*
 !/www/beach-flow-card.js
 *.bak*
 secrets.yaml
+__pycache__/
