@@ -214,7 +214,8 @@ class BeachFlow2Card extends HTMLElement {
     m.faultText = this._st(c.fault_text) ? this._st(c.fault_text).state : "";
     m.bmsOff = this._off(c.bms_link);
     m.bmsSince = this._st(c.bms_link) ? this._st(c.bms_link).last_changed : null;
-    m.chgStop = this._on(c.bms_charge_stopped);
+    // A full LiFePO4 bank is expected to have charging blocked by the BMS: only flag it below 98 %.
+    m.chgStop = this._on(c.bms_charge_stopped) && !(m.soc !== null && m.soc !== undefined && !isNaN(m.soc) && m.soc >= 98);
     m.disStop = this._on(c.bms_discharge_stopped);
     m.bmsSoc = this._num(c.bms_soc);
     m.soh = this._num(c.soh);
