@@ -191,19 +191,40 @@ def cmd_discover(args, fd):
     report(path, hits, odd, rejected)
 
 
+def read_block(fd, slave, addr, count):
+    values, err = read_holding(fd, slave, addr, count, retries=3, timeout=1.0)
+    return values, err
+
+
 def cmd_snapshot(args, fd):
+    """Read each contiguous region of the map in blocks of --block registers.
+    A block that fails (some firmwares refuse multi-register reads in places)
+    is re-read one register at a time."""
     addrs = sorted(load(args.map))
-    rows, missing = [], 0
-    for addr in addrs:
-        v, _ = probe(fd, args.slave, addr)
-        if v is None:
-            missing += 1
-            continue
-        rows.append((addr, v))
-        time.sleep(args.delay)
+    rows, missing, blocks, fallbacks = [], 0, 0, 0
+    t0 = time.monotonic()
+    for a, b in regions(addrs):
+        for start in range(a, b + 1, args.block):
+            count = min(args.block, b + 1 - start)
+            values, err = read_block(fd, args.slave, start, count) if count > 1 else (None, "single")
+            blocks += 1
+            if values is not None:
+                rows.extend(zip(range(start, start + count), values))
+            else:
+                fallbacks += count > 1
+                for addr in range(start, start + count):
+                    v, _ = probe(fd, args.slave, addr)
+                    if v is None:
+                        missing += 1
+                    else:
+                        rows.append((addr, v))
+                    time.sleep(args.delay)
+            time.sleep(args.delay)
     label = f"{args.label}_" if args.label else ""
     path = save(os.path.join(OUT_DIR, f"snap_{label}{time.strftime('%Y%m%d_%H%M%S')}.csv"), rows)
-    print(f"{len(rows)} registers saved to {path}" + (f" ({missing} did not answer)" if missing else ""))
+    print(f"{len(rows)} registers saved to {path} in {time.monotonic() - t0:.0f} s"
+          + (f", {fallbacks} block(s) read one by one" if fallbacks else "")
+          + (f" ({missing} did not answer)" if missing else ""))
 
 
 def cmd_diff(args):
@@ -236,6 +257,7 @@ def main():
     s = sub.add_parser("snapshot")
     s.add_argument("map")
     s.add_argument("--label", default="")
+    s.add_argument("--block", type=int, default=32, help="registers per read (1 = one by one)")
     df = sub.add_parser("diff")
     df.add_argument("a")
     df.add_argument("b")
