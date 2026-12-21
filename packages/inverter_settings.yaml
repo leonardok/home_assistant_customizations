@@ -30,6 +30,28 @@ input_number:
     max: 100
     step: 10
     unit_of_measurement: A
+  # Limites de SOC: corte < volta pra rede (gerador) < volta pra bateria
+  inverter_cut_off_soc_new:
+    name: Battery cut-off SOC
+    icon: mdi:battery-off-outline
+    min: 0
+    max: 90
+    step: 5
+    unit_of_measurement: "%"
+  inverter_back_to_utility_soc_new:
+    name: Back to utility (generator) SOC
+    icon: mdi:engine
+    min: 5
+    max: 95
+    step: 5
+    unit_of_measurement: "%"
+  inverter_back_to_battery_soc_new:
+    name: Back to battery SOC
+    icon: mdi:battery-arrow-up-outline
+    min: 10
+    max: 100
+    step: 5
+    unit_of_measurement: "%"
 
 template:
   - sensor:
@@ -72,7 +94,39 @@ template:
           {% set cur = states('sensor.inverter_max_ac_charge_current_reading')|int %}
           {% set new = states('input_number.inverter_max_ac_charge_current_new')|int(cur) %}
           {{ cur ~ ' A' if new == cur else cur ~ ' → ' ~ new ~ ' A' }}
+      - name: Cut-off SOC status
+        unique_id: inverter_cut_off_soc_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.battery_cut_off_soc') }}"
+        state: >
+          {% set cur = states('sensor.battery_cut_off_soc')|int %}
+          {% set new = states('input_number.inverter_cut_off_soc_new')|int(cur) %}
+          {{ cur ~ ' %' if new == cur else cur ~ ' → ' ~ new ~ ' %' }}
+      - name: Back to utility SOC status
+        unique_id: inverter_back_to_utility_soc_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.back_to_utility_soc') }}"
+        state: >
+          {% set cur = states('sensor.back_to_utility_soc')|int %}
+          {% set new = states('input_number.inverter_back_to_utility_soc_new')|int(cur) %}
+          {{ cur ~ ' %' if new == cur else cur ~ ' → ' ~ new ~ ' %' }}
+      - name: Back to battery SOC status
+        unique_id: inverter_back_to_battery_soc_status
+        icon: mdi:pencil
+        availability: "{{ has_value('sensor.back_to_battery_soc') }}"
+        state: >
+          {% set cur = states('sensor.back_to_battery_soc')|int %}
+          {% set new = states('input_number.inverter_back_to_battery_soc_new')|int(cur) %}
+          {{ cur ~ ' %' if new == cur else cur ~ ' → ' ~ new ~ ' %' }}
   - binary_sensor:
+      - name: Inverter SOC limits valid
+        unique_id: inverter_soc_limits_valid
+        icon: mdi:check-decagram
+        state: >
+          {% set c = states('input_number.inverter_cut_off_soc_new')|int(0) %}
+          {% set u = states('input_number.inverter_back_to_utility_soc_new')|int(0) %}
+          {% set b = states('input_number.inverter_back_to_battery_soc_new')|int(0) %}
+          {{ c < u < b }}
       - name: Inverter settings unsaved
         unique_id: inverter_settings_unsaved
         icon: mdi:content-save-alert
@@ -80,7 +134,10 @@ template:
           {{ '→' in states('sensor.output_priority_status')
              or '→' in states('sensor.charge_priority_status')
              or '→' in states('sensor.max_charge_current_status')
-             or '→' in states('sensor.max_ac_charge_current_status') }}
+             or '→' in states('sensor.max_ac_charge_current_status')
+             or '→' in states('sensor.cut_off_soc_status')
+             or '→' in states('sensor.back_to_utility_soc_status')
+             or '→' in states('sensor.back_to_battery_soc_status') }}
 
 script:
   inverter_settings_save:
@@ -88,6 +145,20 @@ script:
     icon: mdi:content-save
     mode: single
     sequence:
+      - if:
+          - condition: state
+            entity_id: binary_sensor.inverter_soc_limits_valid
+            state: "off"
+        then:
+          - action: persistent_notification.create
+            data:
+              title: Inverter settings not saved
+              message: >
+                SOC limits must satisfy cut-off < back to utility < back to battery
+                ({{ states('input_number.inverter_cut_off_soc_new')|int }} /
+                {{ states('input_number.inverter_back_to_utility_soc_new')|int }} /
+                {{ states('input_number.inverter_back_to_battery_soc_new')|int }} %).
+          - stop: Invalid SOC limits
       - variables:
           o: "{{ state_attr('input_select.inverter_output_priority_new', 'options') }}"
           c: "{{ state_attr('input_select.inverter_charge_priority_new', 'options') }}"
@@ -134,6 +205,30 @@ script:
               slave: 1
               address: 8496
               value: "{{ states('input_number.inverter_max_ac_charge_current_new')|int }}"
+          - delay: "00:00:01"
+      # SOC limits: raises top-down, then lowers bottom-up, so every intermediate
+      # state still satisfies cut-off < back to utility < back to battery.
+      - variables:
+          soc_writes: >
+            {% set items = [
+              {'a': 8512, 'cur': states('sensor.back_to_battery_soc')|int(-1), 'new': states('input_number.inverter_back_to_battery_soc_new')|int},
+              {'a': 8511, 'cur': states('sensor.back_to_utility_soc')|int(-1), 'new': states('input_number.inverter_back_to_utility_soc_new')|int},
+              {'a': 8504, 'cur': states('sensor.battery_cut_off_soc')|int(-1), 'new': states('input_number.inverter_cut_off_soc_new')|int}
+            ] | selectattr('cur', 'ge', 0) | list %}
+            {% set ns = namespace(out=[]) %}
+            {% for i in items if i.new > i.cur %}{% set ns.out = ns.out + [i] %}{% endfor %}
+            {% for i in items | reverse if i.new < i.cur %}{% set ns.out = ns.out + [i] %}{% endfor %}
+            {{ ns.out }}
+      - repeat:
+          for_each: "{{ soc_writes }}"
+          sequence:
+            - action: modbus.write_register
+              data:
+                hub: felicity
+                slave: 1
+                address: "{{ repeat.item.a }}"
+                value: "{{ repeat.item.new }}"
+            - delay: "00:00:01"
       - delay: "00:00:03"
       - action: homeassistant.update_entity
         target:
@@ -142,6 +237,9 @@ script:
             - sensor.inverter_charge_priority_code
             - sensor.inverter_max_charge_current_reading
             - sensor.inverter_max_ac_charge_current_reading
+            - sensor.battery_cut_off_soc
+            - sensor.back_to_utility_soc
+            - sensor.back_to_battery_soc
       - delay: "00:00:03"
       - action: script.inverter_settings_reset
 
@@ -189,6 +287,21 @@ script:
               entity_id: input_number.inverter_max_ac_charge_current_new
             data:
               value: "{{ states('sensor.inverter_max_ac_charge_current_reading')|int }}"
+      - repeat:
+          for_each:
+            - [sensor.battery_cut_off_soc, input_number.inverter_cut_off_soc_new]
+            - [sensor.back_to_utility_soc, input_number.inverter_back_to_utility_soc_new]
+            - [sensor.back_to_battery_soc, input_number.inverter_back_to_battery_soc_new]
+          sequence:
+            - if:
+                - condition: template
+                  value_template: "{{ has_value(repeat.item[0]) }}"
+              then:
+                - action: input_number.set_value
+                  target:
+                    entity_id: "{{ repeat.item[1] }}"
+                  data:
+                    value: "{{ states(repeat.item[0])|int }}"
 
 automation:
   - id: inverter_settings_form_sync
@@ -203,6 +316,9 @@ automation:
           - sensor.inverter_charge_priority_code
           - sensor.inverter_max_charge_current_reading
           - sensor.inverter_max_ac_charge_current_reading
+          - sensor.battery_cut_off_soc
+          - sensor.back_to_utility_soc
+          - sensor.back_to_battery_soc
         not_to:
           - unavailable
           - unknown
