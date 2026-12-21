@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """One-time setup for the Now/Trends views (stage 5). Idempotent.
 
-- Registers /local/beach-flow2-card.js as a Lovelace module resource.
+- Registers /local/beach-flow2-card.js as a Lovelace module resource, or moves an existing
+  registration to the current ?v= version (lovelace/resources/update) so browsers reload the card.
 - Adds the Forecast.Solar config entry as the solar forecast of the Energy
   dashboard's solar source (needed for the future part of "Expected solar").
 
@@ -13,7 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ha_rename_entities import WS  # noqa: E402  (stdlib WebSocket client)
 
-RESOURCE_URL = "/local/beach-flow2-card.js?v=1"
+RESOURCE_URL = "/local/beach-flow2-card.js?v=2"  # bump ?v= on every card change so browsers reload it
 
 
 def main():
@@ -28,11 +29,20 @@ def main():
 
     # 1. Lovelace resource
     resources = ws.call({"type": "lovelace/resources"}).get("result") or []
-    if any(r["url"].split("?")[0] == RESOURCE_URL.split("?")[0] for r in resources):
-        print("resource: already registered")
-    else:
+    existing = [r for r in resources if r["url"].split("?")[0] == RESOURCE_URL.split("?")[0]]
+    if not existing:
         r = ws.call({"type": "lovelace/resources/create", "res_type": "module", "url": RESOURCE_URL})
         print("resource: registered" if r.get("success") else f"resource: FAILED {r.get('error')}")
+    else:
+        for res in existing:
+            if res["url"] == RESOURCE_URL and res.get("type") == "module":
+                print(f"resource: already registered ({RESOURCE_URL})")
+                continue
+            # new version of the card: change the URL so every browser / the iPhone app reloads the file
+            r = ws.call({"type": "lovelace/resources/update", "resource_id": res["id"],
+                         "res_type": "module", "url": RESOURCE_URL})
+            print(f"resource: updated {res['url']} -> {RESOURCE_URL}" if r.get("success")
+                  else f"resource: FAILED {r.get('error')}")
 
     # 2. Forecast.Solar in the Energy dashboard
     entries = ws.call({"type": "config_entries/get", "domain": "forecast_solar"}).get("result") or []

@@ -419,7 +419,125 @@ views:
     type: sections
     max_columns: 2
     dense_section_placement: true
+    # One badge per health attribute (tap = more-info with history). The only thing above the Live hub.
+    # Two or three copies of a badge with `visibility` give it a colour by level (only one shows at a time).
+    # Temperature levels are PROVISIONAL (no limits in the IVEM6048-II manual): keep in sync with the card's temps.
     badges:
+      - type: entity
+        entity: sensor.battery_state_of_charge
+        color: green
+        label:
+          - type: text
+            text: Battery
+        content: state
+        visibility:
+          - condition: state
+            entity: sensor.battery_state_of_charge
+            state_not:
+              - unavailable
+              - unknown
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.battery_state_of_charge
+                below: 50
+      - type: entity
+        entity: sensor.battery_state_of_charge
+        label:
+          - type: text
+            text: Battery
+        content: state
+        visibility:
+          - condition: state
+            entity: sensor.battery_state_of_charge
+            state:
+              - unavailable
+              - unknown
+      - type: entity
+        entity: sensor.battery_state_of_charge
+        color: amber
+        label:
+          - type: text
+            text: Battery
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.battery_state_of_charge
+            below: 50
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.battery_state_of_charge
+                below: 30
+      - type: entity
+        entity: sensor.battery_state_of_charge
+        color: red
+        label:
+          - type: text
+            text: Battery
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.battery_state_of_charge
+            below: 30
+      - type: entity
+        entity: sensor.battery_power
+        icon: mdi:battery-charging
+        color: teal
+        label:
+          - type: text
+            text: Battery W
+        content: state
+      - type: entity
+        entity: sensor.solar_power
+        icon: mdi:solar-power-variant
+        color: orange
+        label:
+          - type: text
+            text: Solar
+        content: state
+      - type: entity
+        entity: sensor.home_power
+        icon: mdi:home-lightning-bolt
+        color: blue
+        label:
+          - type: text
+            text: Home
+        content: state
+      - type: entity
+        entity: sensor.inverter_mode
+        icon: mdi:sine-wave
+        color: light-blue
+        label:
+          - type: text
+            text: Mode
+        content: state
+        visibility:
+          - condition: state
+            entity: sensor.inverter_mode
+            state:
+              - Battery
+              - Line
+              - Charging
+              - Bypass
+      - type: entity
+        entity: sensor.inverter_mode
+        icon: mdi:sine-wave
+        color: red
+        label:
+          - type: text
+            text: Mode
+        content: state
+        visibility:
+          - condition: state
+            entity: sensor.inverter_mode
+            state_not:
+              - Battery
+              - Line
+              - Charging
+              - Bypass
+              - unavailable
+              - unknown
       - type: entity
         entity: sensor.inverter_mode
         icon: mdi:sine-wave
@@ -427,10 +545,310 @@ views:
           - type: text
             text: Mode
         content: state
+        visibility:
+          - condition: state
+            entity: sensor.inverter_mode
+            state:
+              - unavailable
+              - unknown
+      - type: entity
+        entity: binary_sensor.inverter_communication
+        color: green
+        label:
+          - type: text
+            text: Link
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.inverter_communication
+            state: 'on'
+      - type: entity
+        entity: binary_sensor.inverter_communication
+        color: red
+        label:
+          - type: text
+            text: Link
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.inverter_communication
+            state_not: 'on'
+      - type: entity
+        entity: binary_sensor.inverter_fault
+        color: green
+        label:
+          - type: text
+            text: Fault
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.inverter_fault
+            state: 'off'
+      - type: entity
+        entity: binary_sensor.inverter_fault
+        color: red
+        label:
+          - type: text
+            text: Fault
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.inverter_fault
+            state: 'on'
+      - type: entity
+        entity: binary_sensor.inverter_fault
+        label:
+          - type: text
+            text: Fault
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.inverter_fault
+            state:
+              - unavailable
+              - unknown
+      - type: entity
+        entity: binary_sensor.bms_communication
+        color: green
+        label:
+          - type: text
+            text: BMS
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.bms_communication
+            state: 'on'
+      - type: entity
+        entity: binary_sensor.bms_communication
+        color: red
+        label:
+          - type: text
+            text: BMS
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.bms_communication
+            state: 'off'
+      - type: entity
+        entity: binary_sensor.bms_communication
+        label:
+          - type: text
+            text: BMS
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.bms_communication
+            state:
+              - unavailable
+              - unknown
+      - type: entity
+        entity: binary_sensor.generator_running
+        icon: mdi:engine-off
+        label:
+          - type: text
+            text: Gen
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.generator_running
+            state_not: 'on'
+      - type: entity
+        entity: binary_sensor.generator_running
+        icon: mdi:engine
+        color: deep-purple
+        label:
+          - type: text
+            text: Gen
+        content: state
+        visibility:
+          - condition: state
+            entity: binary_sensor.generator_running
+            state: 'on'
+      - type: entity
+        entity: sensor.inverter_temperature
+        icon: mdi:thermometer
+        label:
+          - type: text
+            text: Inverter
+        content: state
+        visibility:
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.inverter_temperature
+                above: 65
+      - type: entity
+        entity: sensor.inverter_temperature
+        icon: mdi:thermometer
+        color: amber
+        label:
+          - type: text
+            text: Inverter
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.inverter_temperature
+            above: 65
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.inverter_temperature
+                above: 80
+      - type: entity
+        entity: sensor.inverter_temperature
+        icon: mdi:thermometer
+        color: red
+        label:
+          - type: text
+            text: Inverter
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.inverter_temperature
+            above: 80
+      - type: entity
+        entity: sensor.transformer_temperature
+        icon: mdi:thermometer
+        label:
+          - type: text
+            text: Transformer
+        content: state
+        visibility:
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.transformer_temperature
+                above: 75
+      - type: entity
+        entity: sensor.transformer_temperature
+        icon: mdi:thermometer
+        color: amber
+        label:
+          - type: text
+            text: Transformer
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.transformer_temperature
+            above: 75
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.transformer_temperature
+                above: 90
+      - type: entity
+        entity: sensor.transformer_temperature
+        icon: mdi:thermometer
+        color: red
+        label:
+          - type: text
+            text: Transformer
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.transformer_temperature
+            above: 90
+      - type: entity
+        entity: sensor.solar_charger_temperature
+        icon: mdi:thermometer
+        label:
+          - type: text
+            text: Charger
+        content: state
+        visibility:
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.solar_charger_temperature
+                above: 65
+      - type: entity
+        entity: sensor.solar_charger_temperature
+        icon: mdi:thermometer
+        color: amber
+        label:
+          - type: text
+            text: Charger
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.solar_charger_temperature
+            above: 65
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.solar_charger_temperature
+                above: 80
+      - type: entity
+        entity: sensor.solar_charger_temperature
+        icon: mdi:thermometer
+        color: red
+        label:
+          - type: text
+            text: Charger
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.solar_charger_temperature
+            above: 80
+      - type: entity
+        entity: sensor.battery_temperature
+        icon: mdi:thermometer
+        label:
+          - type: text
+            text: Batt temp
+        content: state
+        visibility:
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.battery_temperature
+                above: 45
+      - type: entity
+        entity: sensor.battery_temperature
+        icon: mdi:thermometer
+        color: amber
+        label:
+          - type: text
+            text: Batt temp
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.battery_temperature
+            above: 45
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.battery_temperature
+                above: 55
+      - type: entity
+        entity: sensor.battery_temperature
+        icon: mdi:thermometer
+        color: red
+        label:
+          - type: text
+            text: Batt temp
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.battery_temperature
+            above: 55
       - type: entity
         entity: sensor.inverter_load_percentage
         icon: mdi:gauge
-        color: orange
+        label:
+          - type: text
+            text: Load
+        content: state
+        visibility:
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.inverter_load_percentage
+                above: 70
+      - type: entity
+        entity: sensor.inverter_load_percentage
+        icon: mdi:gauge
+        color: amber
         label:
           - type: text
             text: Load
@@ -439,149 +857,188 @@ views:
           - condition: numeric_state
             entity: sensor.inverter_load_percentage
             above: 70
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.inverter_load_percentage
+                above: 90
       - type: entity
-        entity: binary_sensor.generator_running
-        icon: mdi:engine
-        color: deep-purple
-        content:
-          - type: text
-            text: Generator ON
-        visibility:
-          - condition: state
-            entity: binary_sensor.generator_running
-            state: "on"
-      - type: entity
-        entity: sensor.battery_temperature
-        icon: mdi:thermometer-alert
+        entity: sensor.inverter_load_percentage
+        icon: mdi:gauge
         color: red
         label:
           - type: text
-            text: Battery hot
+            text: Load
         content: state
         visibility:
           - condition: numeric_state
-            entity: sensor.battery_temperature
-            above: 45
+            entity: sensor.inverter_load_percentage
+            above: 90
+      - type: entity
+        entity: sensor.battery_voltage
+        icon: mdi:flash-triangle
+        color: teal
+        label:
+          - type: text
+            text: Batt V
+        content: state
+      - type: entity
+        entity: sensor.inverter_output_voltage
+        icon: mdi:sine-wave
+        label:
+          - type: text
+            text: Out V
+        content: state
+      - type: entity
+        entity: sensor.inverter_output_frequency
+        icon: mdi:sine-wave
+        label:
+          - type: text
+            text: Out Hz
+        content: state
+      - type: entity
+        entity: sensor.battery_state_of_health
+        icon: mdi:battery-heart-variant
+        color: green
+        label:
+          - type: text
+            text: SoH
+        content: state
+        visibility:
+          - condition: state
+            entity: sensor.battery_state_of_health
+            state_not:
+              - unavailable
+              - unknown
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.battery_state_of_health
+                below: 90
+      - type: entity
+        entity: sensor.battery_state_of_health
+        icon: mdi:battery-heart-variant
+        label:
+          - type: text
+            text: SoH
+        content: state
+        visibility:
+          - condition: state
+            entity: sensor.battery_state_of_health
+            state:
+              - unavailable
+              - unknown
+      - type: entity
+        entity: sensor.battery_state_of_health
+        icon: mdi:battery-heart-variant
+        color: amber
+        label:
+          - type: text
+            text: SoH
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.battery_state_of_health
+            below: 90
+          - condition: not
+            conditions:
+              - condition: numeric_state
+                entity: sensor.battery_state_of_health
+                below: 80
+      - type: entity
+        entity: sensor.battery_state_of_health
+        icon: mdi:battery-heart-variant
+        color: red
+        label:
+          - type: text
+            text: SoH
+        content: state
+        visibility:
+          - condition: numeric_state
+            entity: sensor.battery_state_of_health
+            below: 80
     sections:
-      # ---------------------------------------------------------------- S0 Status
+      # ---------------------------------------------------------------- S0 Live health hub (design.md §12)
+      # First section of the view: status header, tonight's verdict, flow and vitals in one card.
+      # Temperature warn/crit values are PROVISIONAL defaults (the IVEM6048-II manual gives no internal
+      # limits, only -10..50 °C ambient). Observed 21 Dec noon: transformer 54, charger 49, inverter 47, battery 34 °C.
       - type: grid
         column_span: 4
         cards:
-          - type: markdown
+          - type: custom:beach-flow2-card
+            solar: sensor.solar_power
+            battery: sensor.battery_power
+            battery_soc: sensor.battery_state_of_charge
+            home: sensor.home_power
+            gen_running: binary_sensor.generator_running
+            gen_voltage: sensor.ac_input_voltage
+            gen_runtime: sensor.generator_runtime_today
+            online: binary_sensor.inverter_communication
+            last_soc: sensor.battery_soc_last_known
+            battery_full: binary_sensor.battery_full
+            full_since: sensor.battery_full_since
+            spare_power: sensor.solar_spare_power
+            soc_cutoff: sensor.battery_cut_off_soc
+            soc_gen_start: sensor.back_to_utility_soc
+            soc_gen_stop: sensor.back_to_battery_soc
+            fault: binary_sensor.inverter_fault
+            fault_text: sensor.inverter_fault_description
+            bms_link: binary_sensor.bms_communication
+            bms_charge_stopped: binary_sensor.bms_charge_stopped
+            bms_discharge_stopped: binary_sensor.bms_discharge_stopped
+            bms_soc: sensor.battery_state_of_charge_bms
+            soh: sensor.battery_state_of_health
+            load_pct: sensor.inverter_load_percentage
+            mode: sensor.inverter_mode
+            normal_modes:
+              - Battery
+              - Line
+              - Charging
+              - Bypass
+            projection: sensor.battery_soc_projected_sunrise
+            last_night_drain: sensor.last_night_drain
+            temps:
+              - entity: sensor.inverter_temperature
+                name: Inverter
+                warn: 65
+                crit: 80
+              - entity: sensor.transformer_temperature
+                name: Transformer
+                warn: 75
+                crit: 90
+              - entity: sensor.solar_charger_temperature
+                name: Charger
+                warn: 65
+                crit: 80
+              - entity: sensor.battery_temperature
+                name: Battery
+                warn: 45
+                crit: 55
+            thresholds:
+              load_warn: 70
+              load_crit: 90
+              soh_warn: 90
+              soh_crit: 80
+              bms_soc_delta: 5
+              spare_min: 500
+              stale_min: 5
+            wide_breakpoint: 760
             grid_options:
               columns: full
-            content: |
-              {% set online = is_state('binary_sensor.inverter_communication', 'on') %}
-              {% set soc = states('sensor.battery_state_of_charge') | float(none) %}
-              {% set gen = states('sensor.back_to_utility_soc') | float(none) %}
-              {% set gen_on = is_state('binary_sensor.generator_running', 'on') %}
-              {% set ns = namespace(a=[], warn=false) %}
-              {% if not online %}
-                {% set since = states.binary_sensor.inverter_communication.last_changed if states.binary_sensor.inverter_communication is not none else now() %}
-                {% set mins = ((now() - since).total_seconds() / 60) | round(0) | int %}
-                {% set last = states('sensor.battery_soc_last_known') %}
-                {% set last_at = state_attr('sensor.battery_soc_last_known', 'updated_at') %}
-                {% set txt = 'Inverter offline since ' ~ (since | as_local).strftime('%H:%M') ~ ' (' ~ mins ~ ' min)' %}
-                {% if last | is_number and last_at %}
-                  {% set txt = txt ~ ' · last SOC ' ~ last | int ~ ' % at ' ~ (as_datetime(last_at) | as_local).strftime('%H:%M') %}
-                {% endif %}
-                {% set ns.a = ns.a + [['error', txt]] %}
-              {% endif %}
-              {% if is_state('binary_sensor.inverter_fault', 'on') %}
-                {% set ns.a = ns.a + [['error', 'Inverter fault: ' ~ states('sensor.inverter_fault_description')]] %}
-              {% endif %}
-              {% if is_state('binary_sensor.bms_communication', 'off') %}
-                {% set ch = states.binary_sensor.bms_communication.last_changed %}
-                {% set ns.a = ns.a + [['warning', 'Battery BMS not communicating since ' ~ (ch | as_local).strftime('%H:%M')]] %}
-              {% endif %}
-              {% if online and soc is not none and gen is not none and soc <= gen and not gen_on %}
-                {% set ns.a = ns.a + [['warning', 'Battery in generator zone (' ~ soc | int ~ ' %) · generator should be running']] %}
-              {% endif %}
-              {% if is_state('binary_sensor.bms_charge_stopped', 'on') %}
-                {% set ns.a = ns.a + [['warning', 'BMS stopped charging']] %}
-              {% endif %}
-              {% if is_state('binary_sensor.bms_discharge_stopped', 'on') %}
-                {% set ns.a = ns.a + [['warning', 'BMS stopped discharging']] %}
-              {% endif %}
-              {% if gen_on %}
-                {% set m = (states('sensor.generator_runtime_today') | float(0) * 60) | round(0) | int %}
-                {% set ns.a = ns.a + [['info', 'Generator running · ' ~ m ~ ' min today']] %}
-              {% endif %}
-              {% set p = 'sensor.battery_soc_projected_sunrise' %}
-              {% set g_at = state_attr(p, 'generator_at') %}
-              {% if online and is_state('binary_sensor.night_mode', 'on') and g_at and not gen_on %}
-                {% set c_at = state_attr(p, 'cutoff_at') %}
-                {% set txt = 'Tonight: generator needed around ' ~ (as_datetime(g_at) | as_local).strftime('%H:%M') %}
-                {% if c_at %}
-                  {% set txt = txt ~ ' · power off ≈ ' ~ (as_datetime(c_at) | as_local).strftime('%H:%M') ~ ' if no generator' %}
-                {% endif %}
-                {% set ns.a = ns.a + [['warning', txt]] %}
-              {% endif %}
-              {% if ns.a | length == 0 %}
-              <font color="#9e9e9e"><font color="#43a047"><ha-icon icon="mdi:check-circle"></ha-icon></font> All systems normal</font>
-              {% endif %}
-              {% for kind, txt in ns.a %}
-              <ha-alert alert-type="{{ kind }}">{{ txt }}</ha-alert>
-              {% endfor %}
-              {% if online and is_state('binary_sensor.battery_full', 'on') %}
-                {% set fs = states('sensor.battery_full_since') %}
-                {% set since = (as_datetime(fs) | as_local).strftime('%H:%M') if fs not in ['unknown', 'unavailable', 'none', ''] else none %}
-                {% set spare = states('sensor.solar_spare_power') | float(none) %}
-                {% set head = 'Battery full since ' ~ since if since else 'Battery full' %}
-                {% if spare is not none and spare >= 200 %}
-              <ha-alert alert-type="success">{{ head }} · ≈ {{ (spare / 1000) | round(1) }} kW solar unused — good time for AC pre-cooling or pool pump</ha-alert>
-                {% else %}
-              <ha-alert alert-type="success">{{ head }} · solar is being limited — good time for heavy loads</ha-alert>
-                {% endif %}
-              {% endif %}
 
-      # ---------------------------------------------------------------- S1 Battery & tonight (hero)
+      # ---------------------------------------------------------------- S1 Tonight
       - type: grid
         column_span: 2
         cards:
           - type: heading
-            heading: Battery & tonight
+            heading: Tonight
             heading_style: title
-            badges:
-              - type: entity
-                entity: sensor.battery_state_of_charge_bms
-                icon: mdi:battery-heart-variant
-                color: green
-                content:
-                  - type: text
-                    text: BMS
-                  - type: state
-          # keep in sync with inverter limits (5/25/30)
-          - type: tile
-            entity: sensor.battery_state_of_charge
-            name: Battery
-            color: green
-            vertical: false
-            grid_options:
-              columns: full
-              rows: 2
-            features_position: bottom
-            features:
-              - type: bar-gauge
-                min: 0
-                max: 100
-                segments:
-                  - from: 0
-                    color: "#B71C1C"
-                  - from: 5
-                    color: "#EF5350"
-                  - from: 30
-                    color: "#FDD835"
-                  - from: 50
-                    color: "#66BB6A"
           - type: markdown
             grid_options:
               columns: full
             content: |
               {% set p = 'sensor.battery_soc_projected_sunrise' %}
               {% set a = states[p].attributes if states[p] is not none else {} %}
-              {% set chg = states('sensor.battery_charge_power') | float(none) %}
-              {% set dis = states('sensor.battery_discharge_power') | float(none) %}
               {% set gen = states('sensor.back_to_utility_soc') | float(25) %}
               {% set ac_w = states('input_number.ac_load_estimate_w') | float(600) | int %}
               {% set ac_h = states('input_number.ac_hours_per_night') | float(8) %}
@@ -596,20 +1053,6 @@ views:
               {%- endif -%}
               {%- endmacro %}
               {% macro scen(soc_v, at, first) -%}{{ ('generator ' if first else '') ~ '≈ ' ~ hm(at) if at else '≈ ' ~ soc_v ~ ' %' }}{%- endmacro %}
-              {% if chg is none or dis is none %}
-              <font color="#9e9e9e"><ha-icon icon="mdi:battery-unknown"></ha-icon> No live battery data</font>
-              {% else %}
-                {% if chg > 20 %}
-              <font color="#F06292"><ha-icon icon="mdi:battery-arrow-up"></ha-icon> Charging {{ pw(chg) }}</font>
-                {%- elif dis > 20 %}
-              <font color="#4DB6AC"><ha-icon icon="mdi:battery-arrow-down"></ha-icon> Discharging {{ pw(dis) }}</font>
-                {%- else %}
-              <font color="#9e9e9e"><ha-icon icon="mdi:battery"></ha-icon> Idle</font>
-                {%- endif %}
-                {%- set fsince = states('sensor.battery_full_since') %}
-                {%- if is_state('binary_sensor.battery_full', 'on') and fsince not in ['unknown', 'unavailable'] %} · full since {{ hm(fsince) }}{% endif %}
-              {% endif %}
-
               {% if states(p) in ['unavailable', 'unknown'] and a.get('mode') != 'day' %}
               ## Projection unavailable
               <font color="#9e9e9e">Waiting for live data from the inverter.</font>
@@ -703,32 +1146,9 @@ views:
                 entity: binary_sensor.night_mode
                 state_not: "on"
 
-      # ---------------------------------------------------------------- S2 Live
+      # ---------------------------------------------------------------- S2 Today
       - type: grid
-        column_span: 1
-        cards:
-          - type: heading
-            heading: Live
-            heading_style: title
-          - type: custom:beach-flow2-card
-            solar: sensor.solar_power
-            battery: sensor.battery_power
-            battery_soc: sensor.battery_state_of_charge
-            home: sensor.home_power
-            gen_running: binary_sensor.generator_running
-            gen_voltage: sensor.ac_input_voltage
-            online: binary_sensor.inverter_communication
-            battery_full: binary_sensor.battery_full
-            soc_cutoff: sensor.battery_cut_off_soc
-            soc_gen_start: sensor.back_to_utility_soc
-            soc_gen_stop: sensor.back_to_battery_soc
-            last_soc: sensor.battery_soc_last_known
-            grid_options:
-              columns: full
-
-      # ---------------------------------------------------------------- S3 Today
-      - type: grid
-        column_span: 1
+        column_span: 2
         cards:
           - type: heading
             heading: Today
@@ -827,7 +1247,7 @@ views:
                 entity: binary_sensor.night_mode
                 state: "on"
 
-      # ---------------------------------------------------------------- S4 Battery chart
+      # ---------------------------------------------------------------- S3 Battery chart
       - type: grid
         column_span: 4
         cards:
@@ -1022,7 +1442,7 @@ views:
                   }
                   return pts.sort((x, y) => x[0] - y[0]);
 
-      # ---------------------------------------------------------------- S5 Power chart
+      # ---------------------------------------------------------------- S4 Power chart
       - type: grid
         column_span: 4
         cards:
@@ -1523,3 +1943,184 @@ views:
                 color: "#66BB6A"
             grid_options:
               columns: full
+  # ===========================================================================================
+  # Settings: only the inverter settings form. A COPY of the cards of the Energy view (same
+  # entities and scripts, so both places stay in sync). The Energy view is unchanged.
+  # ===========================================================================================
+  - title: Settings
+    path: settings
+    icon: mdi:tune-vertical
+    type: sections
+    max_columns: 2
+    dense_section_placement: true
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: conditional
+            conditions:
+              - condition: state
+                entity: binary_sensor.inverter_settings_unsaved
+                state: "on"
+            card:
+              type: vertical-stack
+              cards:
+                - type: markdown
+                  content: >
+                    **Unsaved changes**
+
+                    {% for e, n in [('sensor.output_priority_status','Output priority'),
+                                    ('sensor.charge_priority_status','Charge priority'),
+                                    ('sensor.max_charge_current_status','Max charge current'),
+                                    ('sensor.max_ac_charge_current_status','Max AC charge current'),
+                                    ('sensor.cut_off_soc_status','Battery cut-off SOC'),
+                                    ('sensor.back_to_utility_soc_status','Generator starts at SOC'),
+                                    ('sensor.back_to_battery_soc_status','Back to battery at SOC'),
+                                    ('sensor.buzzer_status','Buzzer'),
+                                    ('sensor.overload_restart_status','Overload restart'),
+                                    ('sensor.over_temperature_restart_status','Over temperature restart'),
+                                    ('sensor.lcd_backlight_status','LCD backlight'),
+                                    ('sensor.overload_to_bypass_status','Overload to bypass')] %}
+                    {%- if '→' in states(e) %}
+                    - {{ n }}: {{ states(e) }}
+                    {%- endif %}
+                    {%- endfor %}
+                    {% if is_state('binary_sensor.inverter_soc_limits_valid', 'off') %}
+
+                    ⚠️ SOC limits must be cut-off < generator starts < back to battery. Save is blocked.
+                    {% endif %}
+                - type: horizontal-stack
+                  cards:
+                    - type: button
+                      name: Cancel
+                      icon: mdi:undo
+                      tap_action:
+                        action: perform-action
+                        perform_action: script.inverter_settings_reset
+                    - type: button
+                      name: Save to inverter
+                      icon: mdi:content-save
+                      tap_action:
+                        action: perform-action
+                        perform_action: script.inverter_settings_save
+                        confirmation:
+                          text: Write the changed settings to the inverter?
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Inverter behaviour
+            heading_style: title
+          - type: heading
+            heading: Tap a row to change it, then Save to inverter
+            heading_style: subtitle
+          - type: entities
+            entities:
+              - entity: sensor.output_priority_status
+                name: Output priority
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_select.inverter_output_priority_new
+              - entity: sensor.charge_priority_status
+                name: Charge priority
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_select.inverter_charge_priority_new
+              - entity: sensor.max_charge_current_status
+                name: Max charge current
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_max_charge_current_new
+              - entity: sensor.max_ac_charge_current_status
+                name: Max AC charge current
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_max_ac_charge_current_new
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Battery limits
+            heading_style: title
+          - type: heading
+            heading: Cut-off < generator starts < back to battery
+            heading_style: subtitle
+          - type: entities
+            entities:
+              - entity: sensor.cut_off_soc_status
+                name: Battery cut-off SOC
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_cut_off_soc_new
+              - entity: sensor.back_to_utility_soc_status
+                name: Generator starts at SOC
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_back_to_utility_soc_new
+              - entity: sensor.back_to_battery_soc_status
+                name: Back to battery at SOC
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_back_to_battery_soc_new
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Options
+            heading_style: title
+          - type: entities
+            entities:
+              - entity: sensor.buzzer_status
+                name: Buzzer
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_buzzer_new
+              - entity: sensor.overload_restart_status
+                name: Overload restart
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_overload_restart_new
+              - entity: sensor.over_temperature_restart_status
+                name: Over temperature restart
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_over_temperature_restart_new
+              - entity: sensor.lcd_backlight_status
+                name: LCD backlight
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_lcd_backlight_new
+              - entity: sensor.overload_to_bypass_status
+                name: Overload to bypass
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_overload_to_bypass_new
+      - type: grid
+        column_span: 1
+        cards:
+          - type: heading
+            heading: Read-only
+            heading_style: title
+          - type: heading
+            heading: Battery voltages, not editable here
+            heading_style: subtitle
+          - type: entities
+            entities:
+              - entity: sensor.battery_cut_off_voltage
+                icon: mdi:lock
+              - entity: sensor.battery_bulk_voltage
+                icon: mdi:lock
+              - entity: sensor.battery_float_voltage
+                icon: mdi:lock
