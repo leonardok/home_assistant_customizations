@@ -1345,6 +1345,7 @@ views:
               rows: auto
             energy_date_selection:
               collection_key: energy_trends
+            hours_12: false
             graph_span: 24h
             span:
               start: day
@@ -1450,6 +1451,7 @@ views:
               rows: auto
             energy_date_selection:
               collection_key: energy_trends
+            hours_12: false
             graph_span: 14d
             span:
               end: day
@@ -1526,14 +1528,14 @@ views:
                   in_legend: false
           - type: statistics-graph
             chart_type: bar
-            period: day
+            period: auto
             energy_date_selection: true
             collection_key: energy_trends
             stat_types:
               - change
             entities:
               - entity: sensor.battery_energy_discharged
-                name: Night use (kWh, by day)
+                name: From battery (kWh)
                 color: "#4DB6AC"
             grid_options:
               columns: full
@@ -1554,6 +1556,7 @@ views:
               rows: auto
             energy_date_selection:
               collection_key: energy_trends
+            hours_12: false
             graph_span: 14d
             span:
               end: day
@@ -1562,9 +1565,7 @@ views:
             zoom: false
             stacked: true
             header:
-              show: true
-              show_states: true
-              colorize_states: true
+              show: false
             yaxis:
               - min: 0
                 decimals: 0
@@ -1594,8 +1595,7 @@ views:
                 type: change
                 align: middle
               show:
-                header_stats:
-                  - sum
+                legend_value: false
             series:
               - entity: sensor.solar_energy_produced
                 name: Solar
@@ -1625,6 +1625,9 @@ views:
             entity: sensor.solar_energy_produced
             name: Solar
             icon: mdi:solar-power
+            period:  # required by the card, replaced by the picker's window
+              calendar:
+                period: day
             energy_date_selection: true
             collection_key: energy_trends
             stat_type: change
@@ -1634,6 +1637,9 @@ views:
             entity: sensor.home_energy_consumed
             name: Home
             icon: mdi:home-lightning-bolt
+            period:  # required by the card, replaced by the picker's window
+              calendar:
+                period: day
             energy_date_selection: true
             collection_key: energy_trends
             stat_type: change
@@ -1643,6 +1649,21 @@ views:
             entity: sensor.solar_unused_energy
             name: Unused (est.)
             icon: mdi:solar-power-variant-outline
+            period:  # required by the card, replaced by the picker's window
+              calendar:
+                period: day
+            energy_date_selection: true
+            collection_key: energy_trends
+            stat_type: change
+            grid_options:
+              columns: 6
+          - type: statistic
+            entity: sensor.inverter_losses_energy
+            name: Inverter losses (est.)
+            icon: mdi:fire
+            period:
+              calendar:
+                period: day
             energy_date_selection: true
             collection_key: energy_trends
             stat_type: change
@@ -1652,6 +1673,9 @@ views:
             entity: sensor.generator_runtime_total
             name: Generator
             icon: mdi:engine
+            period:  # required by the card, replaced by the picker's window
+              calendar:
+                period: day
             energy_date_selection: true
             collection_key: energy_trends
             stat_type: change
@@ -1670,6 +1694,7 @@ views:
             chart_type: timeline
             energy_date_selection:
               collection_key: energy_trends
+            hours_12: false
             graph_span: 24h
             span:
               start: day
@@ -1764,7 +1789,7 @@ views:
             heading_style: title
           - type: statistics-graph
             chart_type: bar
-            period: day
+            period: auto
             energy_date_selection: true
             collection_key: energy_trends
             stat_types:
