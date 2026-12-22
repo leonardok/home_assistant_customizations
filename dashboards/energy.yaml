@@ -1409,7 +1409,9 @@ views:
                   const id = entity.entity_id;
                   const res = await hass.callWS({ type: 'recorder/statistics_during_period', statistic_ids: [id],
                     start_time: start.toISOString(), end_time: end.toISOString(), period, types: ['mean'] });
-                  return (res[id] || []).map((r) => [(r.start + r.end) / 2, r.mean]);
+                  // a percentage above 100 is a bad reading (Modbus scan of 21 Dec): leave it out
+                  const pct = entity.attributes.unit_of_measurement === '%';
+                  return (res[id] || []).filter((r) => !pct || r.mean <= 100).map((r) => [(r.start + r.end) / 2, r.mean]);
               - entity: sensor.home_power
                 name: Home
                 yaxis_id: power
@@ -1568,7 +1570,7 @@ views:
               show: false
             yaxis:
               - min: 0
-                decimals: 0
+                decimals: 1
                 apex_config:
                   labels:
                     minWidth: 40
@@ -1850,6 +1852,8 @@ views:
             collection_key: energy_trends
             period: auto
             chart_type: line
+            min_y_axis: 0
+            max_y_axis: 100
             stat_types:
               - min
               - mean
