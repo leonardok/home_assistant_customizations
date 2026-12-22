@@ -1001,16 +1001,15 @@ views:
         column_span: 4
         cards:
           - type: heading
-            heading: Battery · last 18 h and until sunrise
+            heading: Battery
             heading_style: title
           - type: custom:apexcharts-card
             grid_options:
               columns: full
               rows: auto
-            graph_span: 30h
+            graph_span: 24h  # today, 00:00 to 24:00
             span:
-              end: hour
-              offset: +12h
+              start: day
             update_interval: 5min
             cache: true
             zoom: false
@@ -1093,6 +1092,7 @@ views:
                     if (!p || p.attributes.mode !== 'night' || isNaN(Number(p.state)) || !p.attributes.takeover) return [];
                     const a = p.attributes;
                     const x = new Date(a.generator_at || a.takeover).getTime();
+                    if (x > new Date().setHours(24, 0, 0, 0)) return [];  // after midnight: outside the chart
                     const y = a.generator_at ? Number(states['sensor.back_to_utility_soc']?.state) || 25 : Number(p.state);
                     const text = a.generator_at ? `≈ ${new Date(a.generator_at).toTimeString().slice(0, 5)}` : `≈ ${p.state} %`;
                     return [{ x, y, marker: { size: 3, fillColor: a.generator_at ? '#EF5350' : '#9E9E9E', strokeWidth: 0 },
@@ -1196,16 +1196,15 @@ views:
         column_span: 4
         cards:
           - type: heading
-            heading: Power · same window
+            heading: Power
             heading_style: title
           - type: custom:apexcharts-card
             grid_options:
               columns: full
               rows: auto
-            graph_span: 30h
+            graph_span: 24h  # today, 00:00 to 24:00
             span:
-              end: hour
-              offset: +12h
+              start: day
             update_interval: 5min
             cache: true
             zoom: false
@@ -1283,7 +1282,7 @@ views:
                       }
                     }
                     const now = Date.now();
-                    return Object.entries(sum).map(([t, w]) => [Number(t), w]).filter((p) => p[0] >= now - 3600000).sort((a, b) => a[0] - b[0]);
+                    return Object.entries(sum).map(([t, w]) => [Number(t), w]).filter((p) => p[0] >= now - 3600000 && p[0] <= end.getTime()).sort((a, b) => a[0] - b[0]);
                   } catch (e) {
                     return [];
                   }
@@ -1323,13 +1322,124 @@ views:
     type: sections
     max_columns: 2
     dense_section_placement: true
+    # One time window for the whole view: the floating picker below (same as Energy > Electricity).
+    # Every card follows it through collection_key: energy_trends. A new card here must do the same.
+    footer:
+      card:
+        type: energy-date-selection
+        collection_key: energy_trends
+        opening_direction: right
+        vertical_opening_direction: up
+        disable_compare: true
     sections:
-      # ---------------------------------------------------------------- S0 Last 14 nights
+      # ---------------------------------------------------------------- S0 Battery, home and solar
       - type: grid
         column_span: 4
         cards:
           - type: heading
-            heading: Last 14 nights
+            heading: Battery, home and solar
+            heading_style: title
+          - type: custom:apexcharts-card
+            grid_options:
+              columns: full
+              rows: auto
+            energy_date_selection:
+              collection_key: energy_trends
+            graph_span: 24h
+            span:
+              start: day
+            update_interval: 5min
+            zoom: false
+            header:
+              show: false
+            now:
+              show: true
+              label: Now
+            yaxis:
+              - id: battery
+                min: 0
+                max: 100
+                decimals: 0
+                apex_config:
+                  tickAmount: 4
+                  title:
+                    text: Battery (%)
+                  labels:
+                    show: false
+              - id: power
+                opposite: true
+                decimals: 0
+                apex_config:
+                  title:
+                    text: Power (W)
+                  labels:
+                    show: false
+            apex_config:
+              chart:
+                height: 348
+                animations:
+                  enabled: false
+              legend:
+                show: true
+                position: top
+              tooltip:
+                shared: true
+                intersect: false
+              responsive:
+                - breakpoint: 700
+                  options:
+                    chart:
+                      height: 300
+            all_series_config:
+              extend_to: false
+            series:
+              - entity: sensor.battery_state_of_charge
+                name: Battery
+                yaxis_id: battery
+                type: area
+                color: "#4caf50"
+                opacity: 0.15
+                stroke_width: 1.2
+                unit: "%"
+                data_generator: &trends_statistics |
+                  // Mean statistics for the picked window: 5 min up to 3 days, then hours, then days
+                  const days = (end - start) / 86400000;
+                  const period = days <= 3.1 ? '5minute' : days <= 62 ? 'hour' : 'day';
+                  const id = entity.entity_id;
+                  const res = await hass.callWS({ type: 'recorder/statistics_during_period', statistic_ids: [id],
+                    start_time: start.toISOString(), end_time: end.toISOString(), period, types: ['mean'] });
+                  return (res[id] || []).map((r) => [(r.start + r.end) / 2, r.mean]);
+              - entity: sensor.home_power
+                name: Home
+                yaxis_id: power
+                type: line
+                color: "#42a5f5"
+                stroke_width: 1.2
+                unit: "W"
+                data_generator: *trends_statistics
+              - entity: sensor.solar_power
+                name: Solar
+                yaxis_id: power
+                type: line
+                color: "#ff9800"
+                stroke_width: 1.2
+                unit: "W"
+                data_generator: *trends_statistics
+              - entity: sensor.battery_power
+                name: Battery (W)
+                yaxis_id: power
+                type: line
+                color: "#f06292"
+                stroke_width: 1.2
+                unit: "W"
+                data_generator: *trends_statistics
+
+      # ---------------------------------------------------------------- S0b Nights
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Nights
             heading_style: title
           - type: heading
             heading: Data since 19 Dec
@@ -1338,6 +1448,8 @@ views:
             grid_options:
               columns: full
               rows: auto
+            energy_date_selection:
+              collection_key: energy_trends
             graph_span: 14d
             span:
               end: day
@@ -1415,7 +1527,8 @@ views:
           - type: statistics-graph
             chart_type: bar
             period: day
-            days_to_show: 14
+            energy_date_selection: true
+            collection_key: energy_trends
             stat_types:
               - change
             entities:
@@ -1425,12 +1538,12 @@ views:
             grid_options:
               columns: full
 
-      # ---------------------------------------------------------------- S1 Daily energy
+      # ---------------------------------------------------------------- S1 Energy
       - type: grid
         column_span: 4
         cards:
           - type: heading
-            heading: Daily energy
+            heading: Energy
             heading_style: title
           - type: heading
             heading: Data since 19 Dec · estimates marked (est.)
@@ -1439,6 +1552,8 @@ views:
             grid_options:
               columns: full
               rows: auto
+            energy_date_selection:
+              collection_key: energy_trends
             graph_span: 14d
             span:
               end: day
@@ -1477,7 +1592,6 @@ views:
               float_precision: 1
               statistics:
                 type: change
-                period: day
                 align: middle
               show:
                 header_stats:
@@ -1500,20 +1614,19 @@ views:
                 color: "#90A4AE"
                 stack_group: losses
 
-      # ---------------------------------------------------------------- S2 This month
+      # ---------------------------------------------------------------- S2 Totals
       - type: grid
         column_span: 1
         cards:
           - type: heading
-            heading: This month
+            heading: Totals
             heading_style: title
           - type: statistic
             entity: sensor.solar_energy_produced
             name: Solar
             icon: mdi:solar-power
-            period:
-              calendar:
-                period: month
+            energy_date_selection: true
+            collection_key: energy_trends
             stat_type: change
             grid_options:
               columns: 6
@@ -1521,9 +1634,8 @@ views:
             entity: sensor.home_energy_consumed
             name: Home
             icon: mdi:home-lightning-bolt
-            period:
-              calendar:
-                period: month
+            energy_date_selection: true
+            collection_key: energy_trends
             stat_type: change
             grid_options:
               columns: 6
@@ -1531,9 +1643,8 @@ views:
             entity: sensor.solar_unused_energy
             name: Unused (est.)
             icon: mdi:solar-power-variant-outline
-            period:
-              calendar:
-                period: month
+            energy_date_selection: true
+            collection_key: energy_trends
             stat_type: change
             grid_options:
               columns: 6
@@ -1541,55 +1652,97 @@ views:
             entity: sensor.generator_runtime_total
             name: Generator
             icon: mdi:engine
-            period:
-              calendar:
-                period: month
+            energy_date_selection: true
+            collection_key: energy_trends
             stat_type: change
             grid_options:
               columns: 6
 
-      # ---------------------------------------------------------------- S3 Last 48 h
+      # ---------------------------------------------------------------- S3 States
       - type: grid
         column_span: 1
         cards:
           - type: heading
-            heading: Last 48 h
+            heading: States
             heading_style: title
-          - type: history-graph
-            hours_to_show: 48
+          # history-graph cannot follow the picker. States only exist for the recorder's retention (10 days by default).
+          - type: custom:apexcharts-card
+            chart_type: timeline
+            energy_date_selection:
+              collection_key: energy_trends
+            graph_span: 24h
+            span:
+              start: day
+            update_interval: 5min
             grid_options:
               columns: full
-            entities:
+              rows: 6
+            header:
+              show: false
+            apex_config:
+              chart:
+                animations:
+                  enabled: false
+              legend:
+                show: false
+            series:
               - entity: sensor.inverter_mode
                 name: Inverter mode
               - entity: binary_sensor.night_mode
                 name: Night (on battery)
-                color: "#4DB6AC"
+                state_map:
+                  "on":
+                    color: "#4DB6AC"
+                  "off":
+                    color: "#3a3a3a"
               - entity: binary_sensor.battery_full
                 name: Battery full
-                color: "#66BB6A"
+                state_map:
+                  "on":
+                    color: "#66BB6A"
+                  "off":
+                    color: "#3a3a3a"
               - entity: binary_sensor.generator_running
                 name: Generator
-                color: "#9575CD"
+                state_map:
+                  "on":
+                    color: "#9575CD"
+                  "off":
+                    color: "#3a3a3a"
               - entity: binary_sensor.inverter_communication
                 name: Inverter link
+                state_map:
+                  "on":
+                    color: "#42A5F5"
+                  "off":
+                    color: "#3a3a3a"
               - entity: binary_sensor.inverter_fault
                 name: Inverter fault
-                color: "#EF5350"
+                state_map:
+                  "on":
+                    color: "#EF5350"
+                  "off":
+                    color: "#3a3a3a"
               - entity: binary_sensor.bms_communication
                 name: BMS link
+                state_map:
+                  "on":
+                    color: "#42A5F5"
+                  "off":
+                    color: "#3a3a3a"
 
       # ---------------------------------------------------------------- S4 Use by hour
       - type: grid
         column_span: 1
         cards:
           - type: heading
-            heading: Use by hour · 48 h
+            heading: Battery and home use
             heading_style: title
           - type: statistics-graph
             chart_type: bar
-            period: hour
-            days_to_show: 2
+            period: auto
+            energy_date_selection: true
+            collection_key: energy_trends
             stat_types:
               - change
             entities:
@@ -1607,24 +1760,13 @@ views:
         column_span: 1
         cards:
           - type: heading
-            heading: Generator · 30 days
+            heading: Generator
             heading_style: title
-          - type: markdown
-            grid_options:
-              columns: full
-            content: |
-              {% set h = states('sensor.generator_runtime_total') | float(none) %}
-              {% if h is none %}
-              <font color="#9e9e9e">Generator data not available yet</font>
-              {% elif h < 0.05 %}
-              <font color="#9e9e9e">No generator use since this dashboard started</font>
-              {% else %}
-              <font color="#9e9e9e">{{ h | round(1) }} h of generator in total · {{ states('sensor.generator_starts_today') | int(0) }} starts today</font>
-              {% endif %}
           - type: statistics-graph
             chart_type: bar
             period: day
-            days_to_show: 30
+            energy_date_selection: true
+            collection_key: energy_trends
             stat_types:
               - max
             entities:
@@ -1642,15 +1784,16 @@ views:
         column_span: 1
         cards:
           - type: heading
-            heading: Peak load · 30 days
+            heading: Peak load
             heading_style: title
           - type: heading
             heading: Inverter limit 6 kW
             heading_style: subtitle
           - type: statistics-graph
             chart_type: line
-            period: day
-            days_to_show: 30
+            period: auto
+            energy_date_selection: true
+            collection_key: energy_trends
             stat_types:
               - max
             max_y_axis: 6000
@@ -1662,24 +1805,24 @@ views:
             grid_options:
               columns: full
 
-      # ---------------------------------------------------------------- S7 Explore any period
+      # ---------------------------------------------------------------- S7 Energy detail
       - type: grid
         column_span: 1
         cards:
           - type: heading
-            heading: Explore any period
+            heading: Energy detail
             heading_style: title
-          - type: energy-date-selection
-            grid_options:
-              columns: full
           - type: energy-usage-graph
+            collection_key: energy_trends
             grid_options:
               columns: full
           - type: energy-solar-graph
+            collection_key: energy_trends
             grid_options:
               columns: full
           - type: statistics-graph
             energy_date_selection: true
+            collection_key: energy_trends
             period: auto
             chart_type: line
             stat_types:
