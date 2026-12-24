@@ -213,6 +213,18 @@ views:
                 tap_action:
                   action: more-info
                   entity: input_number.inverter_max_ac_charge_current_new
+              - entity: sensor.generator_charging_status
+                name: Charge from generator port
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_generator_charging_new
+              - entity: sensor.generator_max_power_status
+                name: Generator max power
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_generator_max_power_new
               - entity: sensor.cut_off_soc_status
                 name: Battery cut-off SOC
                 icon: mdi:pencil
@@ -283,6 +295,8 @@ views:
                                     ('sensor.charge_priority_status','Charge priority'),
                                     ('sensor.max_charge_current_status','Max charge current'),
                                     ('sensor.max_ac_charge_current_status','Max AC charge current'),
+                                    ('sensor.generator_charging_status','Charge from generator port'),
+                                    ('sensor.generator_max_power_status','Generator max power'),
                                     ('sensor.cut_off_soc_status','Battery cut-off SOC'),
                                     ('sensor.back_to_utility_soc_status','Generator starts at SOC'),
                                     ('sensor.back_to_battery_soc_status','Back to battery at SOC'),
@@ -1894,6 +1908,8 @@ views:
                                     ('sensor.charge_priority_status','Charge priority'),
                                     ('sensor.max_charge_current_status','Max charge current'),
                                     ('sensor.max_ac_charge_current_status','Max AC charge current'),
+                                    ('sensor.generator_charging_status','Charge from generator port'),
+                                    ('sensor.generator_max_power_status','Generator max power'),
                                     ('sensor.cut_off_soc_status','Battery cut-off SOC'),
                                     ('sensor.back_to_utility_soc_status','Generator starts at SOC'),
                                     ('sensor.back_to_battery_soc_status','Back to battery at SOC'),
@@ -1961,6 +1977,18 @@ views:
                 tap_action:
                   action: more-info
                   entity: input_number.inverter_max_ac_charge_current_new
+              - entity: sensor.generator_charging_status
+                name: Charge from generator port
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_boolean.inverter_generator_charging_new
+              - entity: sensor.generator_max_power_status
+                name: Generator max power
+                icon: mdi:pencil
+                tap_action:
+                  action: more-info
+                  entity: input_number.inverter_generator_max_power_new
       - type: grid
         column_span: 1
         cards:

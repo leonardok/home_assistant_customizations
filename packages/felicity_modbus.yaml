@@ -36,6 +36,22 @@ modbus:
         data_type: uint16
         unit_of_measurement: A
         scan_interval: 60
+      # GEN port options (LCD generator page, items 03 and 02)
+      - name: Generator max power reading
+        unique_id: felicity_set_generator_max_power
+        address: 0x2163
+        input_type: holding
+        data_type: uint16
+        scale: 0.1
+        precision: 1
+        unit_of_measurement: kW
+        scan_interval: 60
+      - name: Generator charging setting
+        unique_id: felicity_set_generator_charging
+        address: 0x2164
+        input_type: holding
+        data_type: uint16
+        scan_interval: 60
       - name: Battery cut-off voltage
         unique_id: felicity_set_cutoff_v
         address: 0x211F

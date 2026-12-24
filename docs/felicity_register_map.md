@@ -173,14 +173,17 @@ again). Everything else returns exception 2.
 | 8511 | 0x213F | back_to_utility_soc | u16 | 1 | % | R/W | probable | In the HA settings form |
 | 8512 | 0x2140 | back_to_battery_soc | u16 | 1 | % | R/W | probable | In the HA settings form |
 | 8513 | 0x2141 | ? | u16 | | | ? | unknown | |
-| 8518–8519 | 0x2146–0x2147 | ? voltages | u16 | 0.1? | V? | ? | unknown | Values in the battery-voltage range |
-| 8523–8526 | 0x214B–0x214E | ? | u16 | | | ? | unknown | First one in the battery-voltage range |
+| 8518 | 0x2146 | smart_load_cutoff_voltage? | u16 | 0.1 | V | ? | probable | 540 = LCD program 35 default (54 V) |
+| 8519 | 0x2147 | smart_load_min_soc? | u16 | 0.1 | % | ? | probable | 600 while the app shows "Intelligent Load Minimum Output SOC" 60 % |
+| 8523–8526 | 0x214B–0x214E | battery equalization: voltage, time, timeout, interval | u16 | 0.1/1/1/1 | V/min/min/days | ? | probable | 584/60/120/30 = LCD programs 41–44 defaults |
 | 8534 | 0x2156 | back_to_charge_voltage | u16 | 0.1 | V | R/W | probable | fsolar + Felicity-Inverter-Monitor |
 | 8536 | 0x2158 | ? | u16 | | | ? | unknown | |
 | 8537 | 0x2159 | back_to_discharge_voltage | u16 | 0.1 | V | R/W | probable | fsolar + Felicity-Inverter-Monitor |
 | 8540 | 0x215C | ? | u16 | | | ? | unknown | |
 | 8544–8545 | 0x2160–0x2161 | ? | u16 | | | ? | unknown | |
-| 8547–8549 | 0x2163–0x2165 | ? | u16 | | | ? | unknown | |
+| 8547 | 0x2163 | generator_max_power | u16 | 0.1 | kW | R/W | confirmed | App "Maximum Power of Generator" 2 → 4 kW moved it 20 → 40 (2026-12-24). GEN port; LCD generator page item 03 |
+| 8548 | 0x2164 | generator_charging | u16 | enum | | R/W | confirmed | App "Generator Charging Enable" Enable → Disable moved it 1 → 0 (2026-12-24). GEN port; LCD generator page item 02 |
+| 8549 | 0x2165 | ? | u16 | | | ? | unknown | Reads 1 |
 
 ## Other blocks
 
