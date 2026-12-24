@@ -152,13 +152,22 @@ template:
         unique_id: felicity_generator_running
         device_class: running
         icon: mdi:engine
-        availability: "{{ has_value('sensor.ac_input_voltage') }}"
-        state: "{{ states('sensor.ac_input_voltage') | float(0) > 150 }}"
+        availability: "{{ has_value('sensor.generator_voltage') }}"
+        state: "{{ states('sensor.generator_voltage') | float(0) > 150 }}"
         delay_on:
           seconds: 30
         delay_off:
           seconds: 60
   - sensor:
+      # The generator may be wired to the GEN port or to the AC input: take whichever has voltage
+      - name: Generator voltage
+        unique_id: felicity_generator_voltage
+        icon: mdi:engine
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        availability: "{{ has_value('sensor.ac_input_voltage') or has_value('sensor.generator_port_voltage') }}"
+        state: "{{ [states('sensor.ac_input_voltage') | float(0), states('sensor.generator_port_voltage') | float(0)] | max }}"
       - name: Generator running value
         unique_id: felicity_generator_running_value
         icon: mdi:engine

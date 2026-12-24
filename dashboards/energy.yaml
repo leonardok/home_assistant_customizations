@@ -359,6 +359,10 @@ views:
             entities:
               - sensor.ac_input_voltage
               - sensor.ac_input_frequency
+              - sensor.generator_port_voltage
+              - sensor.generator_port_current
+              - sensor.generator_port_frequency
+              - sensor.generator_port_power
       - type: grid
         cards:
           - type: heading
@@ -766,7 +770,7 @@ views:
             battery_soc: sensor.battery_state_of_charge
             home: sensor.home_power
             gen_running: binary_sensor.generator_running
-            gen_voltage: sensor.ac_input_voltage
+            gen_voltage: sensor.generator_voltage
             gen_runtime: sensor.generator_runtime_today
             online: binary_sensor.inverter_communication
             last_soc: sensor.battery_soc_last_known
@@ -853,7 +857,7 @@ views:
               <font color="#9e9e9e">Waiting for live data from the inverter.</font>
               {% elif is_state('binary_sensor.generator_running', 'on') %}
               ## Generator running <font color="#9575CD"><ha-icon icon="mdi:engine"></ha-icon> ON</font>
-              <font color="#9e9e9e">{{ states('sensor.ac_input_voltage') | int(0) }} V on the inverter input · {{ (states('sensor.generator_runtime_today') | float(0) * 60) | round(0) | int }} min today · stop it when the battery is back above {{ states('sensor.back_to_battery_soc') | int(30) }} %</font>
+              <font color="#9e9e9e">{{ states('sensor.generator_voltage') | int(0) }} V on the inverter input · {{ (states('sensor.generator_runtime_today') | float(0) * 60) | round(0) | int }} min today · stop it when the battery is back above {{ states('sensor.back_to_battery_soc') | int(30) }} %</font>
               {% elif a.get('mode') == 'night' %}
                 {% set worst = states(p) | int %}
                 {% set best = a.get('best') | int(worst) %}

@@ -1,7 +1,7 @@
 # Felicity IVEM6048-II — Modbus register map
 
 Inverter: Felicity Solar IVEM6048-II (48 V, 6 kW, off-grid), RS232 on the RJ45 port,
-Modbus RTU 9600 8N1, slave 1, holding registers (FC3). Generator on the AC input, no utility
+Modbus RTU 9600 8N1, slave 1, holding registers (FC3). Generator on the GEN port, no utility
 grid. Batteries: 2× Felicity FLA48100 (LiFePO4) in parallel. PV: one string.
 
 How this map is built: `tools/modbus_scan.py discover` finds every address that answers;
@@ -106,7 +106,7 @@ again). Everything else returns exception 2.
 | 4433–4434 | 0x1151–0x1152 | load_energy_today? | u32 | 1 | Wh | R | probable | Same rate as 4427–4428; confirm it resets at midnight. The AC test separates load from AC-input energy |
 | 4441–4443 | 0x1159–0x115B | pv2 V/A/W | | 0.1/0.1/1 | | R | probable | fsolar; 0 (one string only) |
 | 4444 | 0x115C | ? | | | | R | unknown | |
-| 4453–4456 | 0x1165–0x1168 | generator port V/A/Hz/W | | 0.1/0.1/0.01/1 | | R | unknown | fsolar; 0 — the generator is on the AC input here |
+| 4453–4456 | 0x1165–0x1168 | generator port V/A/Hz/W | | 0.1/0.1/0.01/1 | | R | unknown | In HA. Names from fsolar; 0 with the generator off. The generator is on the GEN port since December 2026: confirm with it running |
 | 4457–4460 | 0x1169–0x116C | smart load V/A/Hz/W | | 0.1/0.1/0.01/1 | | R | unknown | fsolar; 0 |
 | 4461 | 0x116D | smart_port_mode | u16 | enum | | R | unknown | fsolar: 0 generator input, 1 smart load; reads a value outside that list |
 | 4462–4500 | 0x116E–0x1194 | | | | | R | unknown | All zero |
