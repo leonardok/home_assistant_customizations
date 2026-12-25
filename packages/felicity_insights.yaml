@@ -16,6 +16,7 @@
 # Forecast.Solar is configured in the UI ("Solar production forecast" service). Its sensors:
 #   sensor.solar_production_forecast_estimated_power_production_now
 #   sensor.solar_production_forecast_estimated_energy_production_remaining_today
+# Its panel tilt and direction come from packages/solar_panels.yaml (Settings view).
 # When they don't exist, are unavailable or were not refreshed for 2 hours (Starlink down), the
 # "expected / spare / still possible" sensors below are unavailable, the unused-energy integration
 # stops counting and the dashboard falls back to local data only.

@@ -1,0 +1,61 @@
+# Solar panel position, editable on the Settings view.
+#
+# Forecast.Solar reads both angles from the template sensors below ("Declination sensor" and
+# "Azimuth sensor" of its plane). Link them once with:  python3 tools/ha_setup_solar_panels.py
+# Peak power (W) can't come from a sensor: change it in
+# Settings > Devices & services > Forecast.Solar > plane > Reconfigure.
+
+# No "initial" here: Home Assistant restores the last value set in the UI after a restart.
+input_number:
+  solar_panel_tilt:
+    name: Panel tilt
+    icon: mdi:angle-acute
+    min: 0
+    max: 90
+    step: 1
+    mode: box
+    unit_of_measurement: "°"
+  # Compass degrees: 0 = north, 90 = east, 180 = south, 270 = west
+  solar_panel_azimuth:
+    name: Panel direction
+    icon: mdi:compass-outline
+    min: 0
+    max: 359
+    step: 1
+    mode: box
+    unit_of_measurement: "°"
+
+template:
+  - sensor:
+      - name: Solar panel tilt
+        unique_id: solar_panel_tilt_sensor
+        icon: mdi:angle-acute
+        unit_of_measurement: "°"
+        availability: "{{ has_value('input_number.solar_panel_tilt') }}"
+        state: "{{ states('input_number.solar_panel_tilt') | int(0) }}"
+      - name: Solar panel azimuth
+        unique_id: solar_panel_azimuth_sensor
+        icon: mdi:compass-outline
+        unit_of_measurement: "°"
+        availability: "{{ has_value('input_number.solar_panel_azimuth') }}"
+        state: "{{ states('input_number.solar_panel_azimuth') | int(0) }}"
+
+automation:
+  # Forecast.Solar reads the angles only when it updates (hourly). Ask for an update after a change;
+  # the delay joins quick edits in one request (the free API allows 12 per hour).
+  - id: solar_panels_refresh_forecast
+    alias: "Solar panels: refresh the forecast after a change"
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id:
+          - sensor.solar_panel_tilt
+          - sensor.solar_panel_azimuth
+        not_from: [unknown, unavailable]
+        not_to: [unknown, unavailable]
+    actions:
+      - delay:
+          seconds: 15
+      - action: homeassistant.update_entity
+        data:
+          entity_id: sensor.solar_production_forecast_estimated_power_production_now
