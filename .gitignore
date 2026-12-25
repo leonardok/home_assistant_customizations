@@ -14,6 +14,7 @@
 /www/*
 !/www/beach-flow-card.js
 !/www/beach-flow2-card.js
+!/www/setting-help.js
 *.bak*
 secrets.yaml
 __pycache__/
