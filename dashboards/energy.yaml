@@ -346,6 +346,7 @@ views:
             home: sensor.home_power
             gen_running: binary_sensor.generator_running
             gen_voltage: sensor.generator_voltage
+            gen_power: sensor.generator_port_power
             gen_runtime: sensor.generator_runtime_today
             online: binary_sensor.inverter_communication
             last_soc: sensor.battery_soc_last_known
@@ -908,6 +909,42 @@ views:
                 statistics:
                   type: mean
                   period: 5minute
+
+      # ---------------------------------------------------------------- S5 Generator (GEN port)
+      - type: grid
+        column_span: 4
+        cards:
+          - type: heading
+            heading: Generator
+            heading_style: title
+          - type: tile
+            entity: sensor.generator_port_power
+            name: Power
+            icon: mdi:flash
+            color: deep-purple
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.generator_port_voltage
+            name: Voltage
+            icon: mdi:sine-wave
+            color: deep-purple
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.generator_port_current
+            name: Current
+            icon: mdi:current-ac
+            color: deep-purple
+            grid_options:
+              columns: 6
+          - type: tile
+            entity: sensor.generator_port_frequency
+            name: Frequency
+            icon: mdi:pulse
+            color: deep-purple
+            grid_options:
+              columns: 6
 
   - title: Trends
     path: trends

@@ -1,4 +1,4 @@
-// beach-flow2-card v5: "Live health hub" for the off-grid beach house (design.md §12).
+// beach-flow2-card v6: "Live health hub" for the off-grid beach house (design.md §12).
 // A NEW card next to beach-flow-card.js (which stays unchanged). Plain JS, no HACS.
 //
 // The card is the first card of the Now view and answers "is the system healthy?" on its own:
@@ -16,7 +16,8 @@
 //   home: sensor.home_power                      # W
 //   # all keys below are optional: without one, its signal is not shown
 //   gen_running: binary_sensor.generator_running
-//   gen_voltage: sensor.ac_input_voltage
+//   gen_voltage: sensor.generator_voltage
+//   gen_power: sensor.generator_port_power       # W delivered by the generator (GEN port)
 //   gen_runtime: sensor.generator_runtime_today  # h
 //   online: binary_sensor.inverter_communication
 //   last_soc: sensor.battery_soc_last_known      # attribute updated_at = time of the last inverter data
@@ -71,7 +72,7 @@ class BeachFlow2Card extends HTMLElement {
 
   _entityIds() {
     const c = this._config;
-    const ids = [c.solar, c.battery, c.home, c.battery_soc, c.gen_running, c.gen_voltage, c.gen_runtime, c.online,
+    const ids = [c.solar, c.battery, c.home, c.battery_soc, c.gen_running, c.gen_voltage, c.gen_power, c.gen_runtime, c.online,
       c.last_soc, c.battery_full, c.full_since, c.spare_power, c.soc_cutoff, c.soc_gen_start, c.soc_gen_stop,
       c.fault, c.fault_text, c.bms_link, c.bms_charge_stopped, c.bms_discharge_stopped, c.bms_soc, c.soh,
       c.load_pct, c.mode, c.projection, c.last_night_drain];
@@ -202,7 +203,9 @@ class BeachFlow2Card extends HTMLElement {
     m.soc = this._num(c.battery_soc);
     m.lastSoc = this._num(c.last_soc);
     m.genStart = this._num(c.soc_gen_start, 25);
-    m.genOn = this._on(c.gen_running);
+    // gen_running has a 30 s start delay: measured power shows the generator at once
+    m.genW = Math.abs(this._num(c.gen_power));
+    m.genOn = this._on(c.gen_running) || m.genW > 20;
     m.genV = this._num(c.gen_voltage);
     m.genMin = Math.round(this._num(c.gen_runtime, 0) * 60);
     m.full = this._on(c.battery_full);
@@ -362,8 +365,13 @@ class BeachFlow2Card extends HTMLElement {
     const s2b = Math.min(Math.max(b, 0), s);
     const s2h = Math.max(0, Math.min(s - s2b, h));
     const b2h = Math.max(0, -b);
-    const g2b = m.genOn ? Math.max(0, Math.max(b, 0) - s2b) : 0;
-    const g2h = m.genOn ? Math.max(0, h - s2h - b2h) : 0;
+    // Generator: whatever solar (and the battery) do not cover, limited to the measured power.
+    // No reading while it runs (e.g. wired to the AC input): show the estimate, marked with ≈.
+    const genMeasured = m.genW > 20;
+    const genMax = genMeasured ? m.genW : Infinity;
+    const g2b = m.genOn ? Math.min(Math.max(0, Math.max(b, 0) - s2b), genMax) : 0;
+    const g2h = m.genOn ? Math.min(Math.max(0, h - s2h - b2h), genMax - g2b) : 0;
+    const genTxt = genMeasured ? this._fmt(m.genW) : g2b + g2h > 20 ? `≈ ${this._fmt(g2b + g2h)}` : "ON";
 
     const batColor = b > 20 ? C.charge : b < -20 ? C.discharge : C.grey;
     const batWord = b > 20 ? "Charging" : b < -20 ? "Discharging" : "Idle";
@@ -396,7 +404,7 @@ class BeachFlow2Card extends HTMLElement {
           : val(show(c.battery, b), batColor));
     const homeInner = this._icon("mdi:home") + val(show(c.home, h));
     const genInner = this._icon("mdi:engine") + (offline ? val("—", "", "tag")
-      : m.genOn ? val("ON", C.gen, "tag") + val("—", "", "tag") : val("off", "", "tag"));
+      : m.genOn ? val(genTxt, C.gen, "tag") : val("off", "", "tag"));
     const genLabel = m.genOn && !offline
       ? `Gen${isNaN(m.genV) ? "" : ` · ${Math.round(m.genV)} V`}${c.gen_runtime ? ` · ${m.genMin} min` : ""}` : "Gen";
 
@@ -429,13 +437,13 @@ class BeachFlow2Card extends HTMLElement {
           ${this._flow(pSB, offline ? 0 : s2b, C.charge)}
           ${this._flow(pBH, offline ? 0 : b2h, C.discharge)}
           ${this._flow(pGB, offline ? 0 : g2b, C.gen, !offline && m.genOn && g2b > 0)}
-          ${this._flow(pGH, offline ? 0 : g2h, C.gen, !offline && m.genOn)}
+          ${this._flow(pGH, offline ? 0 : g2h, C.gen, !offline && m.genOn && g2b + g2h <= 5)}
         </svg>
         ${this._node(15, 40.35, 20, solarRing, solarInner, "Solar", 22.5, { entity: c.solar })}
         ${this._node(50, 40.35, 20, socRing, batInner, batLabel, 22.5, { entity: c.battery_soc || c.battery })}
         ${this._node(85, 40.35, 20, homeRing, homeInner, "Home", 22.5, { entity: c.home })}
         ${subs.join("")}
-        ${this._node(50, 80.35, 15, C.gen, genInner, genLabel, 97, { dim: !m.genOn || offline, entity: c.gen_running || "", labelColor: m.genOn && !offline ? C.gen : "" })}
+        ${this._node(50, 80.35, 15, C.gen, genInner, genLabel, 97, { dim: !m.genOn || offline, entity: c.gen_power || c.gen_running || "", labelColor: m.genOn && !offline ? C.gen : "" })}
       </div>
       ${offline ? `<div class="offline">${this._icon("mdi:lan-disconnect", C.error)}<span>Inverter offline${m.lastData ? ` · last data ${this._hm(m.lastData)}` : ""}</span></div>` : ""}`;
 
@@ -500,7 +508,7 @@ class BeachFlow2Card extends HTMLElement {
           row("Temperatures", `${tt} °C`, m.worstTemp ? m.worstTemp.entity : "");
         }
         if (c.gen_running) {
-          row("Generator", m.genOn ? col(`ON${isNaN(m.genV) ? "" : ` · ${Math.round(m.genV)} V`} · ${m.genMin} min today`, C.gen) : `Off · ${m.genMin} min today`, c.gen_running);
+          row("Generator", m.genOn ? col(`ON${genMeasured ? ` · ${this._fmt(m.genW)}` : ""}${isNaN(m.genV) ? "" : ` · ${Math.round(m.genV)} V`} · ${m.genMin} min today`, C.gen) : `Off · ${m.genMin} min today`, c.gen_running);
         }
         if (c.projection) row("Tonight", esc(this._tonightPanel(m)), c.projection);
       }
