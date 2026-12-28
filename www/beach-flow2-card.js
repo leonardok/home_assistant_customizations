@@ -1,4 +1,4 @@
-// beach-flow2-card v6: "Live health hub" for the off-grid beach house (design.md §12).
+// beach-flow2-card v7: "Live health hub" for the off-grid beach house (design.md §12).
 // A NEW card next to beach-flow-card.js (which stays unchanged). Plain JS, no HACS.
 //
 // The card is the first card of the Now view and answers "is the system healthy?" on its own:
@@ -371,7 +371,8 @@ class BeachFlow2Card extends HTMLElement {
     const genMax = genMeasured ? m.genW : Infinity;
     const g2b = m.genOn ? Math.min(Math.max(0, Math.max(b, 0) - s2b), genMax) : 0;
     const g2h = m.genOn ? Math.min(Math.max(0, h - s2h - b2h), genMax - g2b) : 0;
-    const genTxt = genMeasured ? this._fmt(m.genW) : g2b + g2h > 20 ? `≈ ${this._fmt(g2b + g2h)}` : "ON";
+    const short = (w) => (w >= 1000 ? this._kw1(w) : this._fmt(w));
+    const genTxt = genMeasured ? short(m.genW) : g2b + g2h > 20 ? `≈ ${short(g2b + g2h)}` : "ON";
 
     const batColor = b > 20 ? C.charge : b < -20 ? C.discharge : C.grey;
     const batWord = b > 20 ? "Charging" : b < -20 ? "Discharging" : "Idle";
@@ -443,7 +444,7 @@ class BeachFlow2Card extends HTMLElement {
         ${this._node(50, 40.35, 20, socRing, batInner, batLabel, 22.5, { entity: c.battery_soc || c.battery })}
         ${this._node(85, 40.35, 20, homeRing, homeInner, "Home", 22.5, { entity: c.home })}
         ${subs.join("")}
-        ${this._node(50, 80.35, 15, C.gen, genInner, genLabel, 97, { dim: !m.genOn || offline, entity: c.gen_power || c.gen_running || "", labelColor: m.genOn && !offline ? C.gen : "" })}
+        ${this._node(50, 80.35, 18, C.gen, genInner, genLabel, 97, { dim: !m.genOn || offline, entity: c.gen_power || c.gen_running || "", labelColor: m.genOn && !offline ? C.gen : "" })}
       </div>
       ${offline ? `<div class="offline">${this._icon("mdi:lan-disconnect", C.error)}<span>Inverter offline${m.lastData ? ` · last data ${this._hm(m.lastData)}` : ""}</span></div>` : ""}`;
 
