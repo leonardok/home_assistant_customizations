@@ -1495,7 +1495,7 @@ views:
             grid_options:
               columns: full
   # ===========================================================================================
-  # Savings: estimate of the money saved, www/beach-savings-card.js (tariff: packages/savings.yaml).
+  # Savings: money saved (tariff: packages/savings.yaml) and green energy, www/beach-savings-card.js.
   # ===========================================================================================
   - title: Savings
     path: savings
@@ -1507,6 +1507,11 @@ views:
         column_span: 2
         cards:
           - type: custom:beach-savings-card
+            grid_options:
+              columns: full
+              rows: auto
+          # Same file. The factors (CO2, coal, trees, fuel, electric car) are options of the card.
+          - type: custom:beach-green-card
             grid_options:
               columns: full
               rows: auto
