@@ -1495,6 +1495,22 @@ views:
             grid_options:
               columns: full
   # ===========================================================================================
+  # Savings: estimate of the money saved, www/beach-savings-card.js (tariff: packages/savings.yaml).
+  # ===========================================================================================
+  - title: Savings
+    path: savings
+    icon: mdi:cash
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        column_span: 2
+        cards:
+          - type: custom:beach-savings-card
+            grid_options:
+              columns: full
+              rows: auto
+  # ===========================================================================================
   # Settings: only the inverter settings form.
   # ===========================================================================================
   - title: Settings

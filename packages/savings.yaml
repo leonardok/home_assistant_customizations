@@ -1,0 +1,17 @@
+# Savings view: electricity tariff used to estimate how much money the solar system saved.
+#
+#   saved = (home energy - generator energy) x tariff
+#
+# The maths is done by www/beach-savings-card.js from the long-term statistics, so a new tariff
+# recalculates the whole history (since 19 Dec 2026) and no new sensor is needed.
+# No `initial` on purpose: the value set in the UI must survive restarts. While it is 0 (never
+# set), the card asks for the tariff.
+input_number:
+  electricity_tariff:
+    name: Electricity tariff
+    icon: mdi:cash
+    min: 0
+    max: 5
+    step: 0.001
+    mode: box
+    unit_of_measurement: BRL/kWh
