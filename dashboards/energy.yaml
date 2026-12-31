@@ -439,12 +439,12 @@ views:
                 {% set best = a.get('best') | int(worst) %}
                 {% if a.get('generator_at') %}
               ## Generator needed ≈ {{ hm(a.generator_at) }} {{ chip('gen') }}
-              <font color="#9e9e9e">battery reaches {{ gen | int }} % at ≈ {{ hm(a.generator_at) }} if load stays {{ pw(a.get('rate_high_w') | float(0)) }} · {{ dur(a.get('hours_left')) }} to sunrise takeover</font>
+              <font color="#9e9e9e">battery reaches {{ gen | int }} % at ≈ {{ hm(a.generator_at) }} if the battery keeps discharging {{ pw(a.get('rate_high_w') | float(0)) }} · {{ dur(a.get('hours_left')) }} to sunrise takeover</font>
 
               Generator ≈ {{ hm(a.generator_at) }}{% if a.get('cutoff_at') %} · power off ≈ {{ hm(a.cutoff_at) }} if no generator{% endif %}
                 {% else %}
               ## ≈ {{ worst }} % at sunrise ({{ hm(a.get('takeover')) }}) {{ chip(worst) }}
-              <font color="#9e9e9e">{% if best != worst %}range {{ worst }}–{{ best }} % · if load stays {{ a.get('rate_low_w') | int }}–{{ a.get('rate_high_w') | int }} W{% else %}if load stays {{ a.get('rate_high_w') | int }} W{% endif %} · {{ dur(a.get('hours_left')) }} left</font>
+              <font color="#9e9e9e">{% if best != worst %}range {{ worst }}–{{ best }} % · if the battery keeps discharging {{ a.get('rate_low_w') | int }}–{{ a.get('rate_high_w') | int }} W{% else %}if the battery keeps discharging {{ a.get('rate_high_w') | int }} W{% endif %} · {{ dur(a.get('hours_left')) }} left</font>
 
               Generator: not needed
                 {% endif %}
@@ -459,7 +459,7 @@ views:
                 {% else %}
               ## Tonight preview ≈ {{ pv }} % at sunrise {{ chip(pv) }}
                 {% endif %}
-              <font color="#9e9e9e">if load is like last night ({{ states('sensor.last_night_drain') | int }} W) · {% if a.get('preview_from') == 'now' %}from {{ a.get('preview_start_soc') | int }} % now{% else %}from full at {{ hm(a.get('evening_start')) }}{% endif %}</font>
+              <font color="#9e9e9e">if the battery discharges like last night ({{ states('sensor.last_night_drain') | int }} W) · {% if a.get('preview_from') == 'now' %}from {{ a.get('preview_start_soc') | int }} % now{% else %}from full at {{ hm(a.get('evening_start')) }}{% endif %}</font>
 
               <font color="#9e9e9e">+1 AC: {{ scen(a.get('ac1_preview_soc'), a.get('ac1_preview_generator_at'), true) }} · +2 ACs: {{ scen(a.get('ac2_preview_soc'), a.get('ac2_preview_generator_at'), false) }} (est. {{ ac_w }} W each, {{ ac_h | round(1) | string | replace('.0', '') }} h)</font>
               {% else %}

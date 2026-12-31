@@ -65,7 +65,19 @@ input_number:
 # Rolling averages, history_stats and energy integrations
 # ---------------------------------------------------------------------------------------------
 sensor:
-  # Time-weighted average of the battery discharge power (last 1 h and last 4 h)
+  # Time-weighted average of the battery discharge power (last 15 min, 1 h and 4 h).
+  # The 15 min one is the rate of the night projection: close to the live value on the flow card,
+  # but a compressor cycling on and off doesn't make the projection jump.
+  - platform: statistics
+    name: Battery discharge power avg 15min
+    unique_id: felicity_battery_discharge_power_avg_15min
+    entity_id: sensor.battery_discharge_power
+    state_characteristic: average_step
+    keep_last_sample: true
+    max_age:
+      minutes: 15
+    sampling_size: 100
+    precision: 0
   - platform: statistics
     name: Battery discharge power avg 1h
     unique_id: felicity_battery_discharge_power_avg_1h
@@ -273,8 +285,8 @@ template:
 
   # -------------------------------------------------------------------------------------------
   # Last night's average drain (W), measured from night_mode on to off. Hours with the
-  # generator running are left out. Used as the second rate of the projection and as the
-  # rate of the day-time "tonight preview".
+  # generator running are left out. Used as the rate of the day-time "tonight preview", and as
+  # the second rate of the projection until sunset.
   # -------------------------------------------------------------------------------------------
   - triggers:
       - trigger: state
@@ -383,10 +395,16 @@ template:
         {% set sset = as_timestamp(state_attr('sun.sun', 'next_setting'), none) %}
         {% set night = is_state('binary_sensor.night_mode', 'on') %}
         {% set full = is_state('binary_sensor.battery_full', 'on') %}
-        {% set rate_a = states('sensor.battery_discharge_power_avg_1h') | float(none) %}
+        {# What leaves the battery now (inverter consumption and losses included), not the house load #}
+        {% set rate_a = states('sensor.battery_discharge_power_avg_15min')
+                        | float(states('sensor.battery_discharge_power') | float(none)) %}
         {% set lnd = states('sensor.last_night_drain') | float(none) %}
         {% set rate_b = lnd if lnd is not none else states('sensor.battery_discharge_power_avg_4h') | float(none) %}
-        {% set rates = [rate_a, rate_b] | reject('none') | list %}
+        {# Before sunset the sun still carries part of the house and the discharge reads too low:
+           only then last night's drain is a second rate. After sunset only the discharge counts. #}
+        {% set evening_sun = state_attr('sun.sun', 'elevation') | float(0) > 0
+                             and state_attr('sun.sun', 'rising') == false %}
+        {% set rates = ([rate_a, rate_b] if evening_sun or rate_a is none else [rate_a]) | reject('none') | list %}
         {% set worst = ([50] + rates) | max if rates else none %}
         {% set best = [50, rates | min] | max if rates else none %}
         {# ---------- takeover: between sunrise and sunrise+offset, next_rising is already tomorrow ---------- #}
