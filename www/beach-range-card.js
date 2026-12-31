@@ -247,7 +247,7 @@ class BeachRangeCard extends HTMLElement {
       y0 = top + h + GAP;
     });
     const every = Math.max(1, Math.ceil(52 / slot));
-    for (let i = 0; i < n; i += every) out += `<text class="date" x="${f(x(i))}" y="${y0 + 6}">${dayLabel.format(keyMs(days[i]))}</text>`;
+    for (let i = 0; i < n; i += every) out += `<text class="date" x="${f(Math.min(x(i), width - 22))}" y="${y0 + 6}">${dayLabel.format(keyMs(days[i]))}</text>`;
     const height = y0 + AXIS - 8;
     this.shadowRoot.innerHTML = `
       <style>

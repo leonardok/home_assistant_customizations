@@ -1135,11 +1135,15 @@ views:
               markers:
                 size: [7, 7, 7, 0]
                 strokeWidth: 0
-              # the value beside each point
+              # the value just above each point; none for points outside the picked window
               dataLabels:
-                textAnchor: start
-                offsetX: 9
-                offsetY: -7
+                textAnchor: middle
+                offsetY: -9
+                formatter: |
+                  EVAL:function (v, o) {
+                    const g = o.w.globals, x = (g.seriesX[o.seriesIndex] || [])[o.dataPointIndex];
+                    return v == null || x < g.minX || x > g.maxX ? '' : Math.round(v);
+                  }
                 style:
                   fontSize: 12px
                   colors: [var(--primary-text-color)]
@@ -1190,12 +1194,13 @@ views:
               - entity: sensor.battery_state_of_charge
                 name: Generator zone < 30 %
                 color: "#EF5350"
-                transform: "return x === null ? null : (x < 30 ? x : null);"
+                transform: "return x === null ? null : (x >= 1 && x < 30 ? x : null);"
                 show:
                   datalabels: true
               - entity: sensor.battery_state_of_charge
                 name: Morning low
                 color: "#9E9E9E"
+                transform: "return x < 1 ? null : x;"  # 0 is a false reading (21 Dec): cut-off is 5 %
                 stroke_width: 1
                 show:
                   in_legend: false
