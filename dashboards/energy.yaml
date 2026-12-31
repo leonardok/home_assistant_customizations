@@ -1139,7 +1139,7 @@ views:
               dataLabels:
                 textAnchor: start
                 offsetX: 9
-                offsetY: 0
+                offsetY: -7
                 style:
                   fontSize: 12px
                   colors: [var(--primary-text-color)]

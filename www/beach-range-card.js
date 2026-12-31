@@ -36,8 +36,8 @@ const keyMs = (key) => Date.parse(`${key}T00:00:00Z`);
 
 function scaleFor(lo, hi) {
   const span = Math.max(hi, 0) - Math.min(lo, 0) || 1;
-  const mag = 10 ** Math.floor(Math.log10(span / 2));
-  const step = [1, 2, 5, 10].map((f) => f * mag).find((s) => s >= (span / 2) * 0.999);
+  const mag = 10 ** Math.floor(Math.log10(span / 4));
+  const step = [1, 2, 5, 10].map((f) => f * mag).find((s) => s >= (span / 4) * 0.999);
   const bottom = Math.floor(Math.min(lo, 0) / step) * step, top = Math.ceil(Math.max(hi, 0) / step) * step;
   const ticks = [];
   for (let v = bottom; v <= top + step / 2; v += step) ticks.push(v);
