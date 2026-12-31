@@ -16,6 +16,7 @@
 !/www/beach-flow2-card.js
 !/www/setting-help.js
 !/www/beach-savings-card.js
+!/www/beach-range-card.js
 *.bak*
 secrets.yaml
 __pycache__/
